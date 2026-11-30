@@ -14,10 +14,10 @@ describe('searchEvents', () => {
     });
   });
 
-  it('select は search_select と search_term と slug を返す', () => {
-    expect(searchEvents.select('angular', 'my-post')).toEqual({
+  it('select は検索語、slug、選んだ記事の言語を返す', () => {
+    expect(searchEvents.select('angular', 'my-post', 'en')).toEqual({
       name: 'search_select',
-      params: { search_term: 'angular', slug: 'my-post' },
+      params: { search_term: 'angular', slug: 'my-post', post_locale: 'en' },
     });
   });
 
@@ -25,7 +25,7 @@ describe('searchEvents', () => {
     expect(searchEvents.search('  abc  ').params?.search_term).toBe('abc');
     expect(searchEvents.search('a'.repeat(100)).params?.search_term).toBe('a'.repeat(100));
     expect(searchEvents.search('a'.repeat(101)).params?.search_term).toBe('a'.repeat(100));
-    expect(searchEvents.select('a'.repeat(150), 's').params?.search_term).toBe('a'.repeat(100));
+    expect(searchEvents.select('a'.repeat(150), 's', 'ja').params?.search_term).toBe('a'.repeat(100));
   });
 
   it('サロゲートペアを途中で割らない', () => {

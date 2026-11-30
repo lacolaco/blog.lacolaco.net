@@ -250,7 +250,7 @@ const endpoint = apiBase ? new URL('/api/search', apiBase).href : '/api/search';
 
     private trackSelect(a: HTMLAnchorElement) {
       this.reporter.commit(this.resultsQuery);
-      trackEvent(searchEvents.select(this.resultsQuery, a.dataset.slug ?? ''));
+      trackEvent(searchEvents.select(this.resultsQuery, a.dataset.slug ?? '', this.locale));
     }
 
     /** 結果以外の状態表示 (エラー)。無言で 0 件にしない */

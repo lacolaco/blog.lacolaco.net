@@ -17,6 +17,7 @@ import ImageLightbox from '../components/ImageLightbox.astro';
 import { SITE_TITLE } from '../consts';
 import { queryAvailablePosts, type AdjacentPosts } from '@lib/query';
 import { getChannels } from '../libs/compat';
+import { buildPostPageAnalyticsProps } from '../libs/post/analytics-props';
 import { resolveCanonicalUrl } from '../libs/post/canonical';
 import { getOgImagePath, getPostIdentity, getRelativePostUrl, postsForLocale } from '../libs/post/identity';
 import { getZennLinkUrl } from '../libs/post/zenn-link';
@@ -53,12 +54,7 @@ const zennUrl = getZennLinkUrl({ locale, canonical_url });
       title={`${title} | ${SITE_TITLE}`}
       description={''}
       image={`${getOgImagePath(identity)}?t=${last_edited_time.getTime()}`}
-      gtagProps={{
-        post_slug: `${slug}`,
-        post_locale: `${locale}`,
-        post_title: `${title}`,
-        post_timestamp: `${created_time.getTime()}`,
-      }}
+      gtagProps={buildPostPageAnalyticsProps(identity, { title, createdAt: created_time })}
     />
 
     {canonicalHref && <link rel="canonical" href={canonicalHref} />}

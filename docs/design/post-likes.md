@@ -163,7 +163,7 @@ FIRESTORE_EMULATOR_HOST=localhost:8080 pnpm dev
 
 - `getOrCreateClientId()`: localStorageに`crypto.randomUUID()`で生成・保存。`tryCreateClientId()`で既存値を検証し、不正値は再生成。localStorage不可時（Safari Private等）は毎回新規生成（呼び出し側でReact stateにキャッシュすること）
 - `fetchLikeStatus(slug, clientId)`: `GET /api/likes/{slug}` + `x-client-id`ヘッダ。レスポンスは`LikeStatus.parse()`でランタイム検証
-- `sendToggleLike(slug, clientId)`: `POST /api/likes/{slug}` + `x-client-id`ヘッダ。成功時に`likeEvents.toggle()`発火
+- `sendToggleLike(slug, clientId, locale)`: `POST /api/likes/{slug}` + `x-client-id`ヘッダ。成功時に`likeEvents.toggle()`発火
 - ネットワークエラー時: `likeEvents.error()`発火してre-throw
 - APIレスポンス不正時: `likeEvents.error()`発火してre-throw
 
@@ -221,8 +221,10 @@ FIRESTORE_EMULATOR_HOST=localhost:8080 pnpm dev
 
 | イベント | 関数 | パラメータ |
 |---------|------|-----------|
-| `like_toggle` | `likeEvents.toggle(slug, liked)` | `{ slug: string, liked: boolean }` |
+| `like_toggle` | `likeEvents.toggle(slug, liked, locale)` | `{ slug: string, liked: boolean, post_locale: 'ja' \| 'en' }` |
 | `like_error` | `likeEvents.error(message)` | `{ error_message: string }` |
+
+`post_locale`は、いいねを操作した記事ページの言語。いいねは`post_likes/{slug}`で言語間で共有する。
 
 既存の`summarizerEvents`/`ttsEvents`と同パターン。
 

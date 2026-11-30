@@ -2,13 +2,14 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
+import { PRODUCTION_ORIGIN } from './src/site-constants';
 import { createMarkdownConfig } from './tools/markdown-pipeline';
 
 import node from '@astrojs/node';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://blog.lacolaco.net',
+  site: PRODUCTION_ORIGIN,
   outDir: 'dist',
   // Astro v7 の既定 ('jsx') はタグの間の空白を落とし、リンクや強調などインライン要素が
   // 隣り合う箇所の見た目が変わりうる。v6 までの空白の扱いに合わせるため true にする

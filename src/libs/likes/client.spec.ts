@@ -143,7 +143,7 @@ describe('likes client', () => {
         json: () => Promise.resolve({ count: 1, liked: true }),
       });
 
-      const result = await sendToggleLike(testSlug, testClientId);
+      const result = await sendToggleLike(testSlug, testClientId, 'en');
 
       expect(mockFetch).toHaveBeenCalledWith('/api/likes/test-slug', {
         method: 'POST',
@@ -162,10 +162,13 @@ describe('likes client', () => {
       });
       const analyticsSlug = createSlug('test-slug-analytics');
 
-      await sendToggleLike(analyticsSlug, testClientId);
+      await sendToggleLike(analyticsSlug, testClientId, 'en');
 
       expect(trackSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'like_toggle', params: { slug: 'test-slug-analytics', liked: true } }),
+        expect.objectContaining({
+          name: 'like_toggle',
+          params: { slug: 'test-slug-analytics', liked: true, post_locale: 'en' },
+        }),
       );
       trackSpy.mockRestore();
     });
@@ -179,10 +182,13 @@ describe('likes client', () => {
       });
 
       const unlikeSlug = createSlug('test-slug-unlike');
-      await sendToggleLike(unlikeSlug, testClientId);
+      await sendToggleLike(unlikeSlug, testClientId, 'ja');
 
       expect(trackSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'like_toggle', params: { slug: 'test-slug-unlike', liked: false } }),
+        expect.objectContaining({
+          name: 'like_toggle',
+          params: { slug: 'test-slug-unlike', liked: false, post_locale: 'ja' },
+        }),
       );
       trackSpy.mockRestore();
     });
@@ -228,7 +234,7 @@ describe('likes client', () => {
         status: 500,
       });
 
-      await expect(sendToggleLike(testSlug, testClientId)).rejects.toThrow();
+      await expect(sendToggleLike(testSlug, testClientId, 'ja')).rejects.toThrow();
       expect(trackSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'like_error' }));
       trackSpy.mockRestore();
     });
@@ -248,7 +254,7 @@ describe('likes client', () => {
       const trackSpy = vi.spyOn(analytics, 'trackEvent');
       mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
-      await expect(sendToggleLike(testSlug, testClientId)).rejects.toThrow('Failed to fetch');
+      await expect(sendToggleLike(testSlug, testClientId, 'ja')).rejects.toThrow('Failed to fetch');
       expect(trackSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'like_error' }));
       trackSpy.mockRestore();
     });

@@ -1,4 +1,5 @@
 import { likeEvents, trackEvent } from '../analytics';
+import type { Locale } from '../post/schema';
 import { createClientId, tryCreateClientId } from './constants';
 import { LikeStatus } from './types';
 import type { ClientId, Slug } from './types';
@@ -58,7 +59,7 @@ export async function fetchLikeStatus(slug: Slug, clientId: ClientId): Promise<L
 }
 
 /** いいねをトグルする */
-export async function sendToggleLike(slug: Slug, clientId: ClientId): Promise<LikeStatus> {
+export async function sendToggleLike(slug: Slug, clientId: ClientId, locale: Locale): Promise<LikeStatus> {
   // Content-Type: application/jsonがないとCloud RunがPOSTをクロスサイトフォーム送信とみなし403を返す
   const response = await fetchWithTracking(`/api/likes/${slug}`, {
     method: 'POST',
@@ -70,6 +71,6 @@ export async function sendToggleLike(slug: Slug, clientId: ClientId): Promise<Li
     throw new Error(`Failed to toggle like: ${response.status}`);
   }
   const result = parseLikeStatus(await response.json(), `POST /api/likes/${slug}`);
-  trackEvent(likeEvents.toggle(slug, result.liked));
+  trackEvent(likeEvents.toggle(slug, result.liked, locale));
   return result;
 }

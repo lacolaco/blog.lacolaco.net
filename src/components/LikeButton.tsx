@@ -3,6 +3,7 @@ import { getOrCreateClientId, fetchLikeStatus, sendToggleLike } from '../libs/li
 import { optimisticToggle, type LikeState } from '../libs/likes/optimistic';
 import { createSlug } from '../libs/likes/constants';
 import type { ClientId, LikeStatus, Slug } from '../libs/likes/types';
+import type { Locale } from '../libs/post/schema';
 
 type Variant = 'compact' | 'standard';
 
@@ -21,7 +22,7 @@ function fetchLikeStatusOnce(slug: Slug, clientId: ClientId): Promise<LikeStatus
 
 interface Props {
   slug: string;
-  locale?: string;
+  locale?: Locale;
   variant: Variant;
 }
 
@@ -169,7 +170,7 @@ export default function LikeButton({ slug, locale = 'ja', variant }: Props) {
     }
 
     let finalState = newState;
-    sendToggleLike(slugRef.current, clientIdRef.current)
+    sendToggleLike(slugRef.current, clientIdRef.current, locale)
       .then((result) => {
         finalState = { count: result.count, liked: result.liked };
         if (isMounted.current) {
@@ -195,7 +196,7 @@ export default function LikeButton({ slug, locale = 'ja', variant }: Props) {
           setLoading(false);
         }
       });
-  }, [dispatchSync]);
+  }, [dispatchSync, locale]);
 
   const ariaLabel = `${t.like} (${state.count})`;
 
