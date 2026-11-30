@@ -1,4 +1,5 @@
 import { queryAvailablePosts } from '@lib/query';
+import { getPostIdentity, parseOgImageSlug, postsForLocale } from '../../libs/post/identity';
 import type { APIContext } from 'astro';
 import { generateOgImage } from '../../libs/og-image/generate';
 
@@ -8,11 +9,9 @@ export async function GET({ params }: APIContext) {
   const { slug } = params;
   if (!slug) return new Response(null, { status: 404 });
 
-  const isEnglish = slug.endsWith('.en');
-  const postSlug = isEnglish ? slug.slice(0, -3) : slug;
-  const collection = isEnglish ? 'postsEn' : 'posts';
-  const post = (await queryAvailablePosts()).find(
-    (post) => post.data.slug === postSlug && post.collection === collection,
+  const identity = parseOgImageSlug(slug);
+  const post = postsForLocale(await queryAvailablePosts(), identity.locale).find(
+    (post) => getPostIdentity(post).slug === identity.slug,
   );
   if (!post) return new Response(null, { status: 404 });
 

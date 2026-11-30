@@ -1,77 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import {
-  queryAdjacentPosts,
-  deduplicatePosts,
-  attachTranslations,
-  buildListPagePosts,
-  assertUniqueSlugs,
-} from './posts';
+import { queryAdjacentPosts, attachTranslations, buildListPagePosts } from './posts';
+import { assertUniqueSlugs, deduplicatePosts, getPostIdentity } from '../post/identity';
 import type { CollectionEntry } from 'astro:content';
 
-// テスト用のモックデータを作成するヘルパー関数
-function createMockPost(slug: string, createdTime: Date, locale: string = 'ja'): CollectionEntry<'posts'> {
+function postData(slug: string, createdTime: Date) {
   return {
-    id: `${slug}.md`,
     slug,
-    body: '',
-    collection: 'posts',
-    data: {
-      slug,
-      title: `Test Post ${slug}`,
-      icon: '📝',
-      created_time: createdTime,
-      last_edited_time: createdTime,
-      tags: [],
-      published: true,
-      locale,
-      notion_url: 'https://notion.so/test',
-    },
-  } as CollectionEntry<'posts'>;
+    title: `Test Post ${slug}`,
+    created_time: createdTime,
+    last_edited_time: createdTime,
+    tags: [],
+    published: true,
+  };
 }
 
-// 英語版の投稿を作成するヘルパー関数
+function createMockPost(slug: string, createdTime: Date, id = `${slug}.md`): CollectionEntry<'posts'> {
+  const collection = 'posts';
+  const data = postData(slug, createdTime);
+  return { id, collection, data: { ...data, ...getPostIdentity({ collection, data }) } };
+}
+
 function createMockEnPost(slug: string, createdTime: Date): CollectionEntry<'postsEn'> {
+  const collection = 'postsEn';
+  const data = postData(slug, createdTime);
   return {
     id: `${slug}.en.md`,
-    slug,
-    body: '',
-    collection: 'postsEn',
-    data: {
-      slug,
-      title: `Test Post ${slug} (EN)`,
-      icon: '📝',
-      created_time: createdTime,
-      last_edited_time: createdTime,
-      tags: [],
-      published: true,
-      locale: 'en',
-      notion_url: 'https://notion.so/test',
-    },
-  } as CollectionEntry<'postsEn'>;
-}
-
-// id を明示指定したいケース用 (slug 重複検証で「同 locale・同 slug・別 id」を組み立てる)
-// 常に collection: 'posts' を返すため locale は ja で固定。
-// assertUniqueSlugs は entry.collection を権威にするので data.locale を変えても判定は変わらない。
-// en collection の重複は createMockEnPost を使うこと。
-function createMockPostWithId(id: string, slug: string, createdTime: Date): CollectionEntry<'posts'> {
-  return {
-    id,
-    slug,
-    body: '',
-    collection: 'posts',
-    data: {
-      slug,
-      title: `Test Post ${slug}`,
-      icon: '📝',
-      created_time: createdTime,
-      last_edited_time: createdTime,
-      tags: [],
-      published: true,
-      locale: 'ja',
-      notion_url: 'https://notion.so/test',
-    },
-  } as CollectionEntry<'posts'>;
+    collection,
+    data: { ...data, ...getPostIdentity({ collection, data }), title: `${data.title} (EN)` },
+  };
 }
 
 describe('queryAdjacentPosts', () => {
@@ -209,8 +165,8 @@ describe('queryAdjacentPosts', () => {
   it('同 locale で slug が衝突していても現在の記事を id で特定する', () => {
     // dev では draft を含む全件が渡るため (queryAvailablePosts)、
     // content/posts/ の下書きが Notion 由来の記事と slug 衝突しうる
-    const draft = createMockPostWithId('posts/foo.md', 'foo', new Date('2023-01-02'));
-    const published = createMockPostWithId('notion/posts/foo.md', 'foo', new Date('2023-01-04'));
+    const draft = createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md');
+    const published = createMockPost('foo', new Date('2023-01-04'), 'notion/posts/foo.md');
     const posts = [
       createMockPost('post-1', new Date('2023-01-01')),
       draft,
@@ -288,7 +244,7 @@ describe('deduplicatePosts', () => {
       createMockEnPost('post-1', new Date('2023-01-01')),
       createMockPost('post-2', new Date('2023-01-02')),
       createMockEnPost('post-2', new Date('2023-01-02')),
-      createMockPost('post-3', new Date('2023-01-03'), 'ja'),
+      createMockPost('post-3', new Date('2023-01-03')),
     ];
 
     const result = deduplicatePosts(posts);
@@ -319,7 +275,7 @@ describe('deduplicatePosts', () => {
 
   it('重複除外時に元の配列の順序を維持する', () => {
     const posts = [
-      createMockPost('post-3', new Date('2023-01-03'), 'ja'),
+      createMockPost('post-3', new Date('2023-01-03')),
       createMockEnPost('post-3', new Date('2023-01-03')),
       createMockPost('post-2', new Date('2023-01-02')),
       createMockPost('post-1', new Date('2023-01-01')),
@@ -339,7 +295,7 @@ describe('deduplicatePosts', () => {
 
 describe('attachTranslations', () => {
   it('ja 記事に対応する en 記事があれば translations.en に title/href を attach', () => {
-    const jaPosts = [createMockPost('post-1', new Date('2023-01-01'), 'ja')];
+    const jaPosts = [createMockPost('post-1', new Date('2023-01-01'))];
     const enPosts = [createMockEnPost('post-1', new Date('2023-01-01'))];
 
     const result = attachTranslations(jaPosts, enPosts);
@@ -352,7 +308,7 @@ describe('attachTranslations', () => {
   });
 
   it('対応する en 記事がなければ translations は空オブジェクト', () => {
-    const jaPosts = [createMockPost('post-1', new Date('2023-01-01'), 'ja')];
+    const jaPosts = [createMockPost('post-1', new Date('2023-01-01'))];
     const enPosts: Array<CollectionEntry<'postsEn'>> = [];
 
     const result = attachTranslations(jaPosts, enPosts);
@@ -362,7 +318,7 @@ describe('attachTranslations', () => {
   });
 
   it('en 記事自体には translations は attach しない (en が canonical の場合は swap 対象外)', () => {
-    const enOnly = [createMockEnPost('post-1', new Date('2023-01-01'))] as Array<CollectionEntry<'posts' | 'postsEn'>>;
+    const enOnly = [createMockEnPost('post-1', new Date('2023-01-01'))];
     const enPosts = [createMockEnPost('post-1', new Date('2023-01-01'))];
 
     const result = attachTranslations(enOnly, enPosts);
@@ -374,7 +330,7 @@ describe('attachTranslations', () => {
     const jaPosts = [
       createMockPost('post-1', new Date('2023-01-01')),
       createMockPost('post-2', new Date('2023-01-02')),
-      createMockPost('post-3', new Date('2023-01-03'), 'ja'),
+      createMockPost('post-3', new Date('2023-01-03')),
     ];
     const enPosts = [createMockEnPost('post-2', new Date('2023-01-02'))];
 
@@ -396,7 +352,7 @@ describe('assertUniqueSlugs', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
       createMockPost('post-1', new Date('2023-01-01')),
       createMockPost('post-2', new Date('2023-01-02')),
-      createMockPost('post-3', new Date('2023-01-03'), 'ja'),
+      createMockPost('post-3', new Date('2023-01-03')),
     ];
     expect(() => assertUniqueSlugs(posts)).not.toThrow();
   });
@@ -411,16 +367,16 @@ describe('assertUniqueSlugs', () => {
 
   it('同 locale (ja) で slug 重複があると throw する (Notion 由来 vs 直接執筆の衝突を検知)', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPostWithId('notion/posts/dup.md', 'dup', new Date('2023-01-01')),
-      createMockPostWithId('posts/dup.md', 'dup', new Date('2023-01-02')),
+      createMockPost('dup', new Date('2023-01-01'), 'notion/posts/dup.md'),
+      createMockPost('dup', new Date('2023-01-02'), 'posts/dup.md'),
     ];
     expect(() => assertUniqueSlugs(posts)).toThrow(/dup/);
   });
 
   it('throw 時のメッセージに衝突 entry の id が両方含まれる', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPostWithId('notion/posts/foo.md', 'foo', new Date('2023-01-01')),
-      createMockPostWithId('posts/foo.md', 'foo', new Date('2023-01-02')),
+      createMockPost('foo', new Date('2023-01-01'), 'notion/posts/foo.md'),
+      createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md'),
     ];
     try {
       assertUniqueSlugs(posts);

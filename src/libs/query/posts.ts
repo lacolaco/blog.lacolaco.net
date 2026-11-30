@@ -1,6 +1,12 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { compareDesc, compareAsc, isPast } from 'date-fns';
-import { getRelativePostUrl } from '../compat';
+import {
+  assertUniqueSlugs,
+  deduplicatePosts,
+  getPostIdentity,
+  getRelativePostUrl,
+  postsForLocale,
+} from '../post/identity';
 
 export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'posts' | 'postsEn'>>> {
   const posts = await getCollection('posts');
@@ -19,62 +25,6 @@ export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'post
   // production では publish 集合のみを返し、dev では draft を含む全件を返す。
   const availablePosts = import.meta.env.MODE === 'production' ? publishedPosts : allPosts;
   return availablePosts.sort((a, b) => compareDesc(a.data.created_time, b.data.created_time));
-}
-
-/**
- * (locale, slug) ペアの重複を検知して throw する。
- *
- * 同じ locale で slug が重複していると同じ URL を生成するページが 2 つ存在することになり、
- * 動的ルートで競合する。ja と en で同 slug を持つのは i18n pair として正常なので許可。
- *
- * notion/posts 配下と posts 直下を 1 collection に束ねる設計のため、出自を跨いだ slug 衝突を
- * build 時に fail-loud で検知することが目的。
- *
- * locale の判定は frontmatter ではなく collection (postsEn=en, posts=ja) を権威とする。
- * frontmatter.locale は optional で書き忘れ・誤記がありうるが、filename↔collection の対応は
- * Astro の glob loader が型レベルで保証するため、こちらを source of truth に取る。
- */
-export function assertUniqueSlugs(entries: Array<CollectionEntry<'posts' | 'postsEn'>>): void {
-  const seen = new Map<string, CollectionEntry<'posts' | 'postsEn'>>();
-  for (const entry of entries) {
-    const locale = entry.collection === 'postsEn' ? 'en' : 'ja';
-    const key = `${locale}:${entry.data.slug}`;
-    const existing = seen.get(key);
-    if (existing) {
-      throw new Error(
-        `Duplicate post slug "${entry.data.slug}" in locale "${locale}":\n` +
-          `  - ${existing.id}\n` +
-          `  - ${entry.id}\n` +
-          `URL は frontmatter.slug 由来のため、同 locale 内では一意である必要があります。`,
-      );
-    }
-    seen.set(key, entry);
-  }
-}
-
-/**
- * 重複する記事を除外する
- * 同じslugを持つ記事が複数ある場合、日本語版（locale: 'ja'）を優先し、英語版を除外する
- */
-export function deduplicatePosts(
-  posts: Array<CollectionEntry<'posts' | 'postsEn'>>,
-): Array<CollectionEntry<'posts' | 'postsEn'>> {
-  const seen = new Set<string>();
-  const deduplicatedPosts: Array<CollectionEntry<'posts' | 'postsEn'>> = [];
-
-  for (const post of posts) {
-    const slug = post.data.slug;
-    if (seen.has(slug)) {
-      continue;
-    }
-    seen.add(slug);
-
-    // 同じslugの日本語版を優先して探す
-    const jaPost = posts.find((p) => p.data.slug === slug && p.data.locale === 'ja');
-    deduplicatedPosts.push(jaPost ?? post);
-  }
-
-  return deduplicatedPosts;
 }
 
 /**
@@ -99,15 +49,16 @@ export function attachTranslations(
   enPosts: Array<CollectionEntry<'postsEn'>>,
 ): PostWithTranslations[] {
   // slug → en post の Map を事前構築して posts.map 内 lookup を O(1) にする
-  const enBySlug = new Map(enPosts.map((p) => [p.data.slug, p]));
+  const enBySlug = new Map(enPosts.map((post) => [getPostIdentity(post).slug, post]));
   return posts.map((post) => {
     const translations: PostTranslations = {};
-    if (post.data.locale !== 'en') {
-      const enPost = enBySlug.get(post.data.slug);
+    const { slug, locale } = getPostIdentity(post);
+    if (locale === 'ja') {
+      const enPost = enBySlug.get(slug);
       if (enPost) {
         translations.en = {
           title: enPost.data.title,
-          href: getRelativePostUrl(enPost),
+          href: getRelativePostUrl(getPostIdentity(enPost)),
         };
       }
     }
@@ -120,7 +71,7 @@ export function attachTranslations(
  * IO を分離して unit test できるようにする (queryListPagePosts は thin wrapper)
  */
 export function buildListPagePosts(allPosts: Array<CollectionEntry<'posts' | 'postsEn'>>): PostWithTranslations[] {
-  const enPosts = allPosts.filter((p): p is CollectionEntry<'postsEn'> => p.data.locale === 'en');
+  const enPosts = postsForLocale(allPosts, 'en');
   const deduped = deduplicatePosts(allPosts);
   return attachTranslations(deduped, enPosts);
 }
@@ -156,9 +107,9 @@ export function queryAdjacentPosts(
   current: CollectionEntry<'posts' | 'postsEn'>,
 ): AdjacentPosts {
   // 同じ locale の記事に絞り、時系列順（古い順）にソート
-  const sortedPosts = posts
-    .filter((post) => post.data.locale === current.data.locale)
-    .sort((a, b) => compareAsc(a.data.created_time, b.data.created_time));
+  const sortedPosts = postsForLocale(posts, getPostIdentity(current).locale).sort((a, b) =>
+    compareAsc(a.data.created_time, b.data.created_time),
+  );
 
   // 現在の記事のインデックスを取得する。
   // slug ではなく id で照合するのは、dev では draft も含む全件が渡り (queryAvailablePosts)、

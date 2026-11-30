@@ -59,6 +59,7 @@ const endpoint = apiBase ? new URL('/api/search', apiBase).href : '/api/search';
   import { createLatestSearch, type SearchHit } from '../libs/search/latest-search';
   import { createBackdropDismiss, isOutsideRect } from '../libs/search/backdrop-dismiss';
   import { buildSearchUrl, localeOf } from '../libs/search/request';
+  import { getRelativePostUrl } from '../libs/post/identity';
   import { createSearchReporter } from '../libs/search/search-tracker';
   import { searchEvents, trackEvent } from '../libs/analytics';
 
@@ -305,15 +306,13 @@ const endpoint = apiBase ? new URL('/api/search', apiBase).href : '/api/search';
       }
       this.setStatus(this.m.count(q, hits.length));
 
-      const suffix = this.locale === 'en' ? '.en' : '';
-
       for (const hit of hits) {
         const group = document.createElement('div');
         group.className = 'ss-group';
         group.setAttribute('role', 'none');
 
         const main = document.createElement('a');
-        main.href = `/posts/${encodeURIComponent(hit.slug)}${suffix}`;
+        main.href = getRelativePostUrl({ slug: hit.slug, locale: this.locale });
         main.className = 'ss-item ss-main';
         main.id = `ss-item-${this.items.length}`;
         main.dataset.slug = hit.slug;

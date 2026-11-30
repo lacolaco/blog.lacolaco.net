@@ -2,6 +2,7 @@ import { TZDate } from '@date-fns/tz';
 import { queryAvailablePosts } from '@lib/query';
 import { format } from 'date-fns';
 import { getChannels } from '../libs/compat';
+import { getPostIdentity } from '../libs/post/identity';
 import { toPlain } from '../../tools/search-worker/plain.ts';
 
 // サイト内検索 API (tools/search-worker) の索引に入れる記事データ。
@@ -11,8 +12,7 @@ import { toPlain } from '../../tools/search-worker/plain.ts';
 export async function GET() {
   const posts = await queryAvailablePosts();
   const docs = posts.map((post) => ({
-    slug: post.data.slug,
-    locale: post.data.locale,
+    ...getPostIdentity(post),
     title: post.data.title,
     // 一覧 (FormattedDate) と同じタイムゾーンと書式
     date: format(new TZDate(post.data.created_time, 'Asia/Tokyo'), 'yyyy-MM-dd'),

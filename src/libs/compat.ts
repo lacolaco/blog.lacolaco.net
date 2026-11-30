@@ -5,13 +5,6 @@ export function getDate(post: CollectionEntry<'posts' | 'postsEn'>): Date {
   return post.data.created_time;
 }
 
-export function getRelativePostUrl(post: {
-  data: Pick<CollectionEntry<'posts' | 'postsEn'>['data'], 'slug' | 'locale'>;
-}): string {
-  const localeSuffix = post.data.locale === 'en' ? '.en' : '';
-  return `/posts/${post.data.slug}${localeSuffix}`;
-}
-
 export function getTitle(post: CollectionEntry<'posts' | 'postsEn'>): string {
   return post.data.title;
 }
