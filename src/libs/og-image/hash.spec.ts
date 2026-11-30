@@ -94,6 +94,14 @@ describe('computeRendererFingerprint', () => {
     expect(computeRendererFingerprint(root)).toBe(computeRendererFingerprint(root));
   });
 
+  it('本番ホスト名を変更するとfingerprintが変わる', () => {
+    const root = createFakeRoot();
+    const before = computeRendererFingerprint(root);
+    writeFileSync(join(root, 'src/site-constants.ts'), "export const PRODUCTION_HOSTNAME = 'example.org';\n");
+
+    expect(computeRendererFingerprint(root)).not.toBe(before);
+  });
+
   // 手動でバージョンを上げ忘れても、実装を変えれば必ず再生成が走ることを担保する
   it.each(RENDERER_SOURCE_FILES)('%s を変更するとfingerprintが変わる', (target) => {
     const root = createFakeRoot();

@@ -1,5 +1,7 @@
 /// <reference types="gtag.js" />
 
+import type { Locale } from './post/schema';
+
 /** 汎用イベント型 */
 export interface AnalyticsEvent {
   name: string;
@@ -46,9 +48,9 @@ export const shareEvents = {
 
 /** いいねイベントファクトリー */
 export const likeEvents = {
-  toggle: (slug: string, liked: boolean): AnalyticsEvent => ({
+  toggle: (slug: string, liked: boolean, locale: Locale): AnalyticsEvent => ({
     name: 'like_toggle',
-    params: { slug, liked },
+    params: { slug, liked, post_locale: locale },
   }),
   error: (errorMessage: string): AnalyticsEvent => ({
     name: 'like_error',
@@ -63,8 +65,8 @@ const toSearchTerm = (term: string): string => Array.from(term.trim()).slice(0, 
 export const searchEvents = {
   open: (method: 'button' | 'keyboard'): AnalyticsEvent => ({ name: 'search_open', params: { method } }),
   search: (term: string): AnalyticsEvent => ({ name: 'search', params: { search_term: toSearchTerm(term) } }),
-  select: (term: string, slug: string): AnalyticsEvent => ({
+  select: (term: string, slug: string, locale: Locale): AnalyticsEvent => ({
     name: 'search_select',
-    params: { search_term: toSearchTerm(term), slug },
+    params: { search_term: toSearchTerm(term), slug, post_locale: locale },
   }),
 };
