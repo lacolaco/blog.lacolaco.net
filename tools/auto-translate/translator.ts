@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
+import type { Frontmatter, PostFile } from '../post-file-reader/index.ts';
 import { errorMessage } from './ast-utils.ts';
 import { extractCode, restoreCode } from './code-extractor.ts';
 import { translateCodeBlock, type CodeTranslatorClient } from './code-translator.ts';
-import { buildEnFrontmatter, getAutoTranslatedFrom, isAutoTranslated, type Frontmatter } from './frontmatter.ts';
+import { buildEnFrontmatter, getAutoTranslatedFrom } from './frontmatter.ts';
 import { proofread, formatProofIssues, type ProofreaderClient } from './proofreader.ts';
 import { validateStructure, type ValidationResult } from './structure-validator.ts';
 import { replaceUrls } from './url-replacer.ts';
@@ -32,9 +33,8 @@ export type GeminiClient = (input: GeminiInput, model: string) => Promise<Gemini
 
 export interface TranslateOneArgs {
   jaPath: string;
-  enPath: string;
-  jaContent: string;
-  enContent: string | null;
+  ja: PostFile;
+  en: PostFile | null;
   geminiClient: GeminiClient;
   proofreaderClient: ProofreaderClient;
   codeTranslatorClient: CodeTranslatorClient;
@@ -52,21 +52,6 @@ export function computeBodyHash(jaBody: string, jaTitle: string, model: string):
   // \x00 区切りで境界を明示し、フィールド間のプレフィックス衝突を防ぐ
   const input = [jaBody, jaTitle, String(PROMPT_VERSION), model].join('\x00');
   return createHash('sha256').update(input).digest('hex');
-}
-
-// frontmatter 境界の正規表現。
-// 前提: 本ブログ記事の frontmatter では YAML 値内に無インデントの `---` が現れないこと。
-// - en ファイル: joinFrontmatter で defaultStringType='QUOTE_SINGLE' で stringify するため成立
-// - ja ファイル: notion-sync (@lacolaco/notion-sync) の YAML シリアライズ仕様に依存。
-//   現状は string 値が常にクォートされるため成立するが、ライブラリ側の変更で破れうる
-// この前提が破れる場合は yaml パッケージの parseDocument 等で frontmatter 境界を明示的に扱う実装に置換すること
-const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n?\n?([\s\S]*)$/;
-
-export function splitFrontmatter(content: string): { frontmatter: Frontmatter; body: string } {
-  const match = FRONTMATTER_RE.exec(content);
-  if (!match) throw new Error('Invalid markdown: frontmatter not found');
-  const fm = parseYaml(match[1]) as Frontmatter;
-  return { frontmatter: fm, body: match[2] };
 }
 
 export function joinFrontmatter(frontmatter: Frontmatter, body: string): string {
@@ -276,61 +261,32 @@ async function callWithRetries(
 }
 
 export async function translateOne(args: TranslateOneArgs): Promise<TranslateResult> {
-  const { jaContent, enContent, geminiClient, proofreaderClient, codeTranslatorClient, model, jaPath } = args;
+  const { ja, en, geminiClient, proofreaderClient, codeTranslatorClient, model, jaPath } = args;
   const slug = args.slug ?? jaPath.split('/').pop() ?? jaPath;
 
-  let ja: { frontmatter: Frontmatter; body: string };
-  try {
-    ja = splitFrontmatter(jaContent);
-  } catch (e) {
-    return { kind: 'failed', reason: `ja frontmatter parse error: ${errorMessage(e)}` };
-  }
-
-  const jaTitleRaw = ja.frontmatter.title;
-  const jaTitle = typeof jaTitleRaw === 'string' ? jaTitleRaw : '';
+  const jaTitle = typeof ja.frontmatter.title === 'string' ? ja.frontmatter.title : '';
   const newHash = computeBodyHash(ja.body, jaTitle, model);
 
-  // 既存 en の auto_translated_from を確認（一度だけパースして再利用する）
-  let existingEnHash: string | undefined;
-  let cachedTranslatedTitle: string | undefined;
-  let cachedEnBody: string | undefined;
-  if (enContent !== null) {
-    let en: { frontmatter: Frontmatter; body: string };
-    try {
-      en = splitFrontmatter(enContent);
-    } catch (e) {
-      // パース不能な en が手動翻訳かどうか区別できない。上書きリスクを避け失敗扱い。
-      // main.ts は parse-error を事前に検出して translateOne を呼ばないが、defense-in-depth として
-      // 直接呼び出された場合にも安全側に倒す
-      return { kind: 'failed', reason: `existing en parse error: ${errorMessage(e)}` };
-    }
-    if (isAutoTranslated(en.frontmatter)) {
-      existingEnHash = getAutoTranslatedFrom(en.frontmatter);
-      const titleRaw = en.frontmatter.title;
-      cachedTranslatedTitle = typeof titleRaw === 'string' ? titleRaw : '';
-      cachedEnBody = en.body;
-    } else {
-      // 手動翻訳された en が存在する。本来は呼び出し側 (classifyFile + main.ts) で protect-manual に
-      // 分岐され translateOne には到達しないが、defense-in-depth として API を呼ばずに失敗を返す。
-      // ここで翻訳を続行すると手動翻訳を無音で上書きしてしまう
-      return {
-        kind: 'failed',
-        reason: 'manual en detected (auto_translated_from missing) — refusing to overwrite',
-      };
-    }
+  const existingEnHash = en === null ? undefined : getAutoTranslatedFrom(en.frontmatter);
+  if (en !== null && existingEnHash === undefined) {
+    return {
+      kind: 'failed',
+      reason: 'manual en detected (auto_translated_from missing) — refusing to overwrite',
+    };
   }
 
   // キャッシュヒット: API 呼ばず frontmatter 再構築。
   // body にも replaceUrls を適用する（決定的・冪等なため）ことで、URL 置換ルールの
   // 追加・変更が LLM 再翻訳なしにキャッシュ済み記事へ波及する
-  if (existingEnHash === newHash && cachedTranslatedTitle !== undefined && cachedEnBody !== undefined) {
+  if (en !== null && existingEnHash === newHash) {
+    const { title } = en.frontmatter;
     const newEnFrontmatter = buildEnFrontmatter({
       jaFrontmatter: ja.frontmatter,
-      translatedTitle: cachedTranslatedTitle,
+      translatedTitle: typeof title === 'string' ? title : '',
       bodyHash: newHash,
     });
-    const newEnContent = joinFrontmatter(newEnFrontmatter, replaceUrls(cachedEnBody));
-    if (newEnContent === enContent) {
+    const newEnContent = joinFrontmatter(newEnFrontmatter, replaceUrls(en.body));
+    if (newEnContent === en.markdown) {
       return { kind: 'skipped' };
     }
     return { kind: 'frontmatter-only', enContent: newEnContent };

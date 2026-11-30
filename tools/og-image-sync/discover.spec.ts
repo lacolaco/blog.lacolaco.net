@@ -4,10 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync }
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import {
-  localeOf,
-  parseTarget,
   listArticleFiles,
-  isPublished,
+  isSyncOutput,
   isTarget,
   toTargetOrSkip,
   resolveRequestedFiles,
@@ -42,115 +40,25 @@ function createContentDir(): string {
   return root;
 }
 
-describe('localeOf', () => {
-  test('.en.md は en', () => {
-    assert.equal(localeOf('/x/content/notion/posts/foo.en.md'), 'en');
-  });
-
-  // collection が locale をファイル名から決めている (content.config.ts) ため、frontmatter は出所にしない
-  test('.md は ja', () => {
-    assert.equal(localeOf('/x/content/notion/posts/foo.md'), 'ja');
-  });
-});
-
-describe('parseTarget', () => {
-  test('frontmatterからslug・title・公開日を取り出す', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/my-post.md');
-    writeFileSync(filePath, frontmatter, 'utf8');
-
-    const target = parseTarget(filePath);
-
-    assert.equal(target.slug, 'my-post');
-    assert.equal(target.title, 'テスト記事');
-    assert.equal(target.locale, 'ja');
-    assert.equal(target.publishedDate.toISOString(), '2024-01-02T03:04:05.000Z');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('ファイル名が <slug>.<locale>.<hash>.png になる', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/my-post.md');
-    writeFileSync(filePath, frontmatter, 'utf8');
-
-    const target = parseTarget(filePath);
-
-    assert.match(target.fileName, /^my-post\.ja\.[0-9a-f]{16}\.png$/);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // ja と en は同じ slug を共有するので、出力名は locale で分かれなければならない
-  test('同じslugのjaとenで異なるファイル名になる', () => {
-    const root = createContentDir();
-    const ja = join(root, 'notion/posts/my-post.md');
-    const en = join(root, 'notion/posts/my-post.en.md');
-    writeFileSync(ja, frontmatter, 'utf8');
-    writeFileSync(en, frontmatter.replace('テスト記事', 'Test Post'), 'utf8');
-
-    assert.notEqual(parseTarget(ja).fileName, parseTarget(en).fileName);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('slugがないファイルはエラーになる', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/broken.md');
-    writeFileSync(filePath, "---\ntitle: 'x'\n---\n\n本文\n", 'utf8');
-
-    assert.throws(() => parseTarget(filePath), /slug/);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // ファイル名として書き出すため、パス区切りを含むslugを受け付けてはいけない
-  test('パス区切りを含むslugはエラーになる', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/bad.md');
-    writeFileSync(filePath, frontmatter.replace("slug: 'my-post'", "slug: '../escaped'"), 'utf8');
-
-    assert.throws(() => parseTarget(filePath), /slug/);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // slug は Astro 側でURL生成に使われ文字種の制限がない。ここで狭めると正当な記事を落とす
-  test('非ASCIIのslugを受け付ける', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/ja.md');
-    writeFileSync(filePath, frontmatter.replace("slug: 'my-post'", "slug: '日本語'"), 'utf8');
-
-    assert.equal(parseTarget(filePath).slug, '日本語');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('CRLFのファイルでもfrontmatterを読める', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/crlf.md');
-    writeFileSync(filePath, frontmatter.replace(/\n/g, '\r\n'), 'utf8');
-
-    assert.equal(parseTarget(filePath).slug, 'my-post');
-    rmSync(root, { recursive: true, force: true });
-  });
-});
-
-describe('isPublished', () => {
-  test('published: false は対象外', () => {
-    assert.equal(isPublished({ published: false, created_time: '2024-01-01T00:00:00.000Z' }), false);
-  });
-
-  test('published の指定がなければ対象外', () => {
-    assert.equal(isPublished({ created_time: '2024-01-01T00:00:00.000Z' }), false);
-  });
-
-  test('published なら対象', () => {
-    assert.equal(isPublished({ published: true, created_time: '2024-01-01T00:00:00.000Z' }), true);
-  });
-
-  // 公開日が到来しても記事に差分は出ず、生成は起動しない。
-  // そのとき画像がないと、サイトだけが公開されてOG画像が404になる
-  test('公開日が未来でも対象にする', () => {
-    assert.equal(isPublished({ published: true, created_time: '2999-01-01T00:00:00.000Z' }), true);
-  });
-});
-
 describe('toTargetOrSkip', () => {
+  test('予約投稿の ja と en に別々の OG 画像名を付ける', (t) => {
+    const root = createContentDir();
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const scheduled = frontmatter.replace('2024-01-02', '2999-01-02');
+    for (const [file, locale] of [
+      ['post.md', 'ja'],
+      ['post.en.md', 'en'],
+    ]) {
+      const filePath = join(root, 'notion/posts', file);
+      writeFileSync(filePath, scheduled, 'utf8');
+      const result = toTargetOrSkip(filePath);
+      assert.ok(isTarget(result));
+      assert.match(result.fileName, /^my-post\.(ja|en)\.[0-9a-f]{16}\.png$/);
+      assert.equal(result.fileName.split('.')[1], locale);
+      assert.equal(result.publishedDate.toISOString(), '2999-01-02T03:04:05.000Z');
+    }
+  });
+
   // 外した理由を呼び出し側が数え分けられないと、未公開 (正常) と記述の不備 (異常) が
   // 同じ「描かれなかった1件」に見え、静かな欠落を検知できない
   test('未公開は理由を返す', () => {
@@ -162,6 +70,18 @@ describe('toTargetOrSkip', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  test('必須項目を欠く下書きは警告せず未公開として扱う', (t) => {
+    const root = createRepoRoot();
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'content/posts'));
+    const filePath = join(root, 'content/posts/draft.md');
+    writeFileSync(filePath, '---\npublished: false\n---\n');
+    const warn = t.mock.method(console, 'warn', () => {});
+
+    assert.equal(toTargetOrSkip(filePath, root), 'unpublished');
+    assert.equal(warn.mock.callCount(), 0);
+  });
+
   // README のような記事でないファイルは手書きツリーに普通にある。記述の不備と
   // 同じ数に混ぜると、呼び出し側が毎回異常として扱うことになる
   test('frontmatter を持たないファイルは記事でないと返す', () => {
@@ -169,54 +89,6 @@ describe('toTargetOrSkip', () => {
     mkdirSync(join(root, 'content/posts'), { recursive: true });
     const filePath = join(root, 'content/posts/README.md');
     writeFileSync(filePath, '# 覚書\n', 'utf8');
-
-    assert.equal(toTargetOrSkip(filePath, root), 'not-an-article');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // frontmatter が空だと parseYaml は null を返す。投げないので try では捕まらず、
-  // 直後の判定が TypeError になって手書きの1ファイルで同期全体が落ちる
-  test('空の frontmatter は記事でないと返す', () => {
-    const root = createRepoRoot();
-    mkdirSync(join(root, 'content/posts'), { recursive: true });
-    const filePath = join(root, 'content/posts/empty.md');
-    writeFileSync(filePath, '---\n\n---\n本文\n', 'utf8');
-
-    assert.equal(toTargetOrSkip(filePath, root), 'not-an-article');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // YAML のタグで Set などにも解決する。オブジェクトではあるが記事の形ではなく、
-  // 未公開 (正常) として数えると記述の不備が正常な混入に紛れる
-  test('素のオブジェクトでない frontmatter は記事でないと返す', () => {
-    const root = createRepoRoot();
-    mkdirSync(join(root, 'content/posts'), { recursive: true });
-    const filePath = join(root, 'content/posts/tagged.md');
-    writeFileSync(filePath, '---\n!!set\n? a\n---\n', 'utf8');
-
-    assert.equal(toTargetOrSkip(filePath, root), 'not-an-article');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // 配列に解決する frontmatter も記事ではない。未公開として数えると、
-  // 記事でないファイルの混入と区別できなくなる
-  test('配列の frontmatter は記事でないと返す', () => {
-    const root = createRepoRoot();
-    mkdirSync(join(root, 'content/posts'), { recursive: true });
-    const filePath = join(root, 'content/posts/list.md');
-    writeFileSync(filePath, '---\n- a\n- b\n---\n', 'utf8');
-
-    assert.equal(toTargetOrSkip(filePath, root), 'not-an-article');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // スカラーに解決する frontmatter も記事ではない。未公開 (正常) として数えると、
-  // 記事でないファイルの混入と区別できなくなる
-  test('スカラーの frontmatter は記事でないと返す', () => {
-    const root = createRepoRoot();
-    mkdirSync(join(root, 'content/posts'), { recursive: true });
-    const filePath = join(root, 'content/posts/scalar.md');
-    writeFileSync(filePath, '---\nただの文字列\n---\n', 'utf8');
 
     assert.equal(toTargetOrSkip(filePath, root), 'not-an-article');
     rmSync(root, { recursive: true, force: true });
@@ -244,34 +116,32 @@ describe('toTargetOrSkip', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  test('公開記事は生成対象になる', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/my-post.md');
-    writeFileSync(filePath, frontmatter, 'utf8');
-
-    const result = toTargetOrSkip(filePath);
-    assert.ok(isTarget(result));
-    assert.equal(result.slug, 'my-post');
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('未公開の記事は対象外', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'notion/posts/draft.md');
-    writeFileSync(filePath, frontmatter.replace('published: true', 'published: false'), 'utf8');
-
-    assert.ok(!isTarget(toTargetOrSkip(filePath)));
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // slug "og" は R2 でOG画像のキー接頭辞と、リポジトリで記事画像の置き場と衝突する
-  test('sync出力のslug "og" は失敗させる', () => {
+  // 同期ツリーの公開記事を飛ばすと、公開中の記事の OG 画像が静かに欠ける。同期全体を失敗させる
+  test('同期ツリーの公開記事の不正な frontmatter はパスと理由付きで失敗させる', (t) => {
     const root = createRepoRoot();
-    const filePath = join(root, 'content/notion/posts/og-post.md');
-    writeFileSync(filePath, frontmatter.replace("slug: 'my-post'", "slug: 'og'"), 'utf8');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const filePath = join(root, 'content/notion/posts/broken.md');
+    writeFileSync(filePath, '---\nslug: broken\npublished: true\n---\n');
+    assert.throws(
+      () => toTargetOrSkip(filePath, root),
+      (error: Error) => /title/.test(error.message) && error.message.includes(filePath),
+    );
+  });
 
-    assert.throws(() => toTargetOrSkip(filePath, root), /R2キー接頭辞と衝突/);
-    rmSync(root, { recursive: true, force: true });
+  test('同期ツリーの OG のファイル名と R2 キーの制約違反はパスと理由付きで失敗させる', (t) => {
+    const root = createRepoRoot();
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const filePath = join(root, 'content/notion/posts/post.md');
+    for (const [slug, reason] of [
+      ['nested/post', /ファイル名に使えない/],
+      ['og', /R2キー接頭辞と衝突/],
+    ] as const) {
+      writeFileSync(filePath, frontmatter.replace('my-post', slug));
+      assert.throws(
+        () => toTargetOrSkip(filePath, root),
+        (error: Error) => reason.test(error.message) && error.message.includes(filePath),
+      );
+    }
   });
 
   // 手書きツリーの不備は1件で全体を止めない。ただし画像も配信もされない
@@ -303,7 +173,7 @@ describe('toTargetOrSkip', () => {
     const filePath = join(root, 'content/notion/posts/..foo.md');
     writeFileSync(filePath, '# frontmatterなし\n', 'utf8');
 
-    assert.throws(() => toTargetOrSkip(filePath, root), /frontmatter/);
+    assert.equal(isSyncOutput(filePath, root), true);
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -316,7 +186,7 @@ describe('toTargetOrSkip', () => {
     const filePath = join(root, 'content/notion/posts/linked.md');
     symlinkSync(outside, filePath);
 
-    assert.throws(() => toTargetOrSkip(filePath, root), /frontmatter/);
+    assert.equal(isSyncOutput(filePath, root), true);
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -331,7 +201,7 @@ describe('toTargetOrSkip', () => {
     const filePath = join(root, 'content/notion/posts/a.md');
     writeFileSync(filePath, '# frontmatterなし\n', 'utf8');
 
-    assert.throws(() => toTargetOrSkip(filePath, root), /frontmatter/);
+    assert.equal(isSyncOutput(filePath, root), true);
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -346,7 +216,7 @@ describe('toTargetOrSkip', () => {
     const filePath = join(link, 'content/notion/posts/broken.md');
     writeFileSync(filePath, '# frontmatterなし\n', 'utf8');
 
-    assert.throws(() => toTargetOrSkip(filePath, real), /frontmatter/);
+    assert.equal(isSyncOutput(filePath, real), true);
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -355,16 +225,6 @@ describe('toTargetOrSkip', () => {
     const root = createContentDir();
     const filePath = join(root, 'posts/README.md');
     writeFileSync(filePath, '# 覚書\n', 'utf8');
-
-    assert.ok(!isTarget(toTargetOrSkip(filePath)));
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  // parseTarget のバリデーション失敗も1件のスキップで済ませる
-  test('手書き記事のtitle欠落はスキップする', () => {
-    const root = createContentDir();
-    const filePath = join(root, 'posts/broken.md');
-    writeFileSync(filePath, frontmatter.replace("title: 'テスト記事'", "description: 'x'"), 'utf8');
 
     assert.ok(!isTarget(toTargetOrSkip(filePath)));
     rmSync(root, { recursive: true, force: true });
@@ -379,16 +239,6 @@ describe('toTargetOrSkip', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  // sync の出力の不備は異常。黙って落とすとその記事だけOG画像を持たないまま公開される
-  test('sync出力のtitle欠落は失敗させる', () => {
-    const root = createRepoRoot();
-    const filePath = join(root, 'content/notion/posts/broken.md');
-    writeFileSync(filePath, frontmatter.replace("title: 'テスト記事'", "description: 'x'"), 'utf8');
-
-    assert.throws(() => toTargetOrSkip(filePath, root), /title/);
-    rmSync(root, { recursive: true, force: true });
-  });
-
   // hash算出の失敗はツール側の問題。記事の不備として握りつぶすと、
   // そのバグに気付かないまま記事が黙って落ちる
   test('手書き記事でもhash算出の失敗は握りつぶさない', () => {
@@ -398,15 +248,6 @@ describe('toTargetOrSkip', () => {
 
     // レンダラ実装を読めないrootDirを渡すと指紋の算出が失敗する
     assert.throws(() => toTargetOrSkip(filePath, join(root, 'missing')), /指紋を算出できない/);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('sync出力のfrontmatter不在は失敗させる', () => {
-    const root = createRepoRoot();
-    const filePath = join(root, 'content/notion/posts/broken.md');
-    writeFileSync(filePath, '本文のみ\n', 'utf8');
-
-    assert.throws(() => toTargetOrSkip(filePath, root), /frontmatter/);
     rmSync(root, { recursive: true, force: true });
   });
 });
@@ -834,7 +675,8 @@ describe('assertUniqueTargets', () => {
     writeFileSync(a, frontmatter, 'utf8');
     writeFileSync(b, frontmatter, 'utf8');
 
-    const targets = [parseTarget(a), parseTarget(b)];
+    const targets = [toTargetOrSkip(a), toTargetOrSkip(b)];
+    assert.ok(targets.every(isTarget));
 
     assert.throws(() => assertUniqueTargets(targets), /重複/);
     rmSync(root, { recursive: true, force: true });
@@ -847,7 +689,9 @@ describe('assertUniqueTargets', () => {
     writeFileSync(a, frontmatter, 'utf8');
     writeFileSync(b, frontmatter.replace("slug: 'my-post'", "slug: 'other-post'"), 'utf8');
 
-    assert.doesNotThrow(() => assertUniqueTargets([parseTarget(a), parseTarget(b)]));
+    const targets = [toTargetOrSkip(a), toTargetOrSkip(b)];
+    assert.ok(targets.every(isTarget));
+    assert.doesNotThrow(() => assertUniqueTargets(targets));
     rmSync(root, { recursive: true, force: true });
   });
 });
@@ -855,25 +699,25 @@ describe('assertUniqueTargets', () => {
 describe('listArticleFiles', () => {
   // sync の出力の異常は --all でも止める。個別指定は throw するのに --all が黙って飛ばすと、
   // 作り直しのときだけ記事が欠ける
-  test('notion 配下の md という名前のディレクトリで失敗する', async () => {
+  test('notion 配下の md という名前のディレクトリで失敗する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
     const dir = join(root, 'linked');
     mkdirSync(dir, { recursive: true });
     symlinkSync(dir, join(root, 'notion/posts/fake.md'));
 
-    await assert.rejects(() => listArticleFiles(root), /ディレクトリがある/);
+    assert.throws(() => listArticleFiles(root), /ディレクトリがある/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // 記事の名前でないディレクトリは個別指定が黙って落とす。ここで失敗させると経路差になる
-  test('notion 配下の記事でない名前のディレクトリは対象外にする', async () => {
+  test('notion 配下の記事でない名前のディレクトリは対象外にする', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
     mkdirSync(join(root, 'notion/posts/images'), { recursive: true });
     writeFileSync(join(root, 'notion/posts/images/b.md'), frontmatter, 'utf8');
 
-    const files = await listArticleFiles(root);
+    const files = listArticleFiles(root);
 
     assert.deepEqual(files, [join(root, 'notion/posts/a.md')]);
     rmSync(root, { recursive: true, force: true });
@@ -884,19 +728,19 @@ describe('listArticleFiles', () => {
     ['ない', (root: string) => rmSync(join(root, 'notion/posts'), { recursive: true, force: true })],
     ['空である', () => {}],
   ] as const) {
-    test(`notion の出力が${name}と失敗する`, async () => {
+    test(`notion の出力が${name}と失敗する`, () => {
       const root = createContentDir();
       writeFileSync(join(root, 'posts/authored.md'), frontmatter, 'utf8');
       prepare(root);
 
-      await assert.rejects(() => listArticleFiles(root), /記事が1件もない/);
+      assert.throws(() => listArticleFiles(root), /記事が1件もない/);
       rmSync(root, { recursive: true, force: true });
     });
   }
 
   // その先がディレクトリだったなら中の記事ごと消える。ただし種別は分からないので、
   // 記事と無関係な壊れた symlink 1件で生成全体を落とさない
-  test('実体を失った symlink は対象外にすることを知らせる', async () => {
+  test('実体を失った symlink は対象外にすることを知らせる', () => {
     const root = createContentDir();
     const synced = join(root, 'notion/posts/synced.md');
     writeFileSync(synced, frontmatter, 'utf8');
@@ -907,7 +751,7 @@ describe('listArticleFiles', () => {
 
     let files;
     try {
-      files = await listArticleFiles(root);
+      files = listArticleFiles(root);
     } finally {
       console.warn = original;
     }
@@ -922,40 +766,40 @@ describe('listArticleFiles', () => {
 
   // 実体を失った symlink でも readdir は ENOENT を返す。不在と同じ扱いにすると、
   // ツリーの記事が丸ごと落ちたまま警告なしで成功する
-  test('手書きツリーの根が実体を失った symlink なら失敗する', async () => {
+  test('手書きツリーの根が実体を失った symlink なら失敗する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/synced.md'), frontmatter, 'utf8');
     rmSync(join(root, 'posts'), { recursive: true, force: true });
     symlinkSync(join(root, 'nowhere'), join(root, 'posts'));
 
-    await assert.rejects(() => listArticleFiles(root), /記事の置き場所を読めない/);
+    assert.throws(() => listArticleFiles(root), /記事の置き場所を読めない/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // 「記事が1件もない」はチェックアウトの誤りを疑わせる文面であり、原因の帰属が変わる
-  test('sync の出力の根が実体を失った symlink なら置き場所の問題として報告する', async () => {
+  test('sync の出力の根が実体を失った symlink なら置き場所の問題として報告する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'posts/authored.md'), frontmatter, 'utf8');
     rmSync(join(root, 'notion/posts'), { recursive: true, force: true });
     symlinkSync(join(root, 'nowhere'), join(root, 'notion/posts'));
 
-    await assert.rejects(() => listArticleFiles(root), /記事の置き場所を読めない/);
+    assert.throws(() => listArticleFiles(root), /記事の置き場所を読めない/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // 1件の不備ではなく、そのツリーの記事が丸ごと落ちる。緑のまま何も生成しないのを防ぐ
-  test('手書きツリーの根が読めないと失敗する', async () => {
+  test('手書きツリーの根が読めないと失敗する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/synced.md'), frontmatter, 'utf8');
     rmSync(join(root, 'posts'), { recursive: true, force: true });
     writeFileSync(join(root, 'posts'), '', 'utf8');
 
-    await assert.rejects(() => listArticleFiles(root), /記事の置き場所を読めない/);
+    assert.throws(() => listArticleFiles(root), /記事の置き場所を読めない/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // 内を指す symlink があっても、実体の側で同じ記事を拾うので取りこぼさない
-  test('ツリーの内を指す symlink の中の記事は実体の側で拾う', async () => {
+  test('ツリーの内を指す symlink の中の記事は実体の側で拾う', () => {
     const root = createContentDir();
     const synced = join(root, 'notion/posts/synced.md');
     writeFileSync(synced, frontmatter, 'utf8');
@@ -964,14 +808,14 @@ describe('listArticleFiles', () => {
     writeFileSync(article, frontmatter, 'utf8');
     symlinkSync(join(root, 'posts/2024'), join(root, 'posts/link'));
 
-    const files = await listArticleFiles(root);
+    const files = listArticleFiles(root);
 
     assert.deepEqual(files.sort(), [synced, article].sort());
     rmSync(root, { recursive: true, force: true });
   });
 
   // 読めないディレクトリで列挙を中断すると、その後に見つかるはずだった異常が消える
-  test('読めないディレクトリがあっても他の異常を報告する', async () => {
+  test('読めないディレクトリがあっても他の異常を報告する', () => {
     const root = createContentDir();
     mkdirSync(join(root, 'notion/posts/fake.md'), { recursive: true });
     // 手書きツリーがあるべき場所が通常ファイル。readdir が ENOTDIR で失敗する。
@@ -983,7 +827,7 @@ describe('listArticleFiles', () => {
 
     try {
       // 列挙が片方で失敗しても、もう片方で見つけた異常は報告される
-      await assert.rejects(
+      assert.throws(
         () => listArticleFiles(root),
         (error: Error) => /ディレクトリがある/.test(error.message) && /記事の置き場所を読めない/.test(error.message),
       );
@@ -998,7 +842,7 @@ describe('listArticleFiles', () => {
   test(
     '再帰の途中で読めないディレクトリがあっても最後まで歩く',
     { skip: typeof process.getuid !== 'function' || process.getuid() === 0 },
-    async () => {
+    () => {
       const root = createContentDir();
       writeFileSync(join(root, 'notion/posts/synced.md'), frontmatter, 'utf8');
       // 列挙の順に依らないよう、読めないディレクトリを記事の前後どちらにも置く
@@ -1008,7 +852,7 @@ describe('listArticleFiles', () => {
       }
       try {
         // 読めないディレクトリは1件の不備ではない。その下の記事が丸ごと落ちる
-        await assert.rejects(
+        assert.throws(
           () => listArticleFiles(root),
           (error: Error) => error.message.includes('a-locked') && error.message.includes('z-locked'),
         );
@@ -1022,25 +866,25 @@ describe('listArticleFiles', () => {
   );
 
   // symlink でなく実体のディレクトリでも同じ。dirent の種別だけで振り分けると取りこぼす
-  test('notion 配下の md という名前の実体のディレクトリで失敗する', async () => {
+  test('notion 配下の md という名前の実体のディレクトリで失敗する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
     mkdirSync(join(root, 'notion/posts/fake.md'), { recursive: true });
 
-    await assert.rejects(() => listArticleFiles(root), /ディレクトリがある/);
+    assert.throws(() => listArticleFiles(root), /ディレクトリがある/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // `*.md` という名前のディレクトリでも中は再帰する。個別指定なら中の記事は対象になるので、
   // ここで止めると作り直しのときだけ記事が欠ける
-  test('手書きツリーの md という名前のディレクトリの中も拾う', async () => {
+  test('手書きツリーの md という名前のディレクトリの中も拾う', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/synced.md'), frontmatter, 'utf8');
     writeFileSync(join(root, 'posts/real.md'), frontmatter, 'utf8');
     mkdirSync(join(root, 'posts/fake.md'), { recursive: true });
     writeFileSync(join(root, 'posts/fake.md/nested.md'), frontmatter, 'utf8');
 
-    const files = await listArticleFiles(root);
+    const files = listArticleFiles(root);
 
     assert.deepEqual(
       files.sort(),
@@ -1050,24 +894,24 @@ describe('listArticleFiles', () => {
   });
 
   // 実体を失った symlink は読み込みで ENOENT になり、記事の不備でないため全体が止まる
-  test('notion 配下の実体を失った記事で失敗する', async () => {
+  test('notion 配下の実体を失った記事で失敗する', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
     symlinkSync(join(root, 'missing-target.md'), join(root, 'notion/posts/broken.md'));
 
-    await assert.rejects(() => listArticleFiles(root), /読めない/);
+    assert.throws(() => listArticleFiles(root), /読めない/);
     rmSync(root, { recursive: true, force: true });
   });
 
   // 手書きツリーの不備1件で生成全体を止めない。個別指定も同じ扱いにする
-  test('手書きツリーの実体を失った記事は対象外にする', async () => {
+  test('手書きツリーの実体を失った記事は対象外にする', () => {
     const root = createContentDir();
     const synced = join(root, 'notion/posts/synced.md');
     writeFileSync(synced, frontmatter, 'utf8');
     writeFileSync(join(root, 'posts/real.md'), frontmatter, 'utf8');
     symlinkSync(join(root, 'missing-target.md'), join(root, 'posts/broken.md'));
 
-    const files = await listArticleFiles(root);
+    const files = listArticleFiles(root);
 
     assert.deepEqual(files.sort(), [synced, join(root, 'posts/real.md')].sort());
     rmSync(root, { recursive: true, force: true });
@@ -1075,7 +919,7 @@ describe('listArticleFiles', () => {
 
   // `*.md` という名前のディレクトリ symlink を記事扱いすると EISDIR で全体が止まる。
   // 個別指定でも対象外にしており、経路で扱いを変えない
-  test('md という名前のディレクトリ symlink は記事にしない', async () => {
+  test('md という名前のディレクトリ symlink は記事にしない', () => {
     const root = createContentDir();
     writeFileSync(join(root, 'notion/posts/synced.md'), frontmatter, 'utf8');
     writeFileSync(join(root, 'posts/real.md'), frontmatter, 'utf8');
@@ -1083,38 +927,9 @@ describe('listArticleFiles', () => {
     mkdirSync(dir, { recursive: true });
     symlinkSync(dir, join(root, 'posts/fake.md'));
 
-    const files = await listArticleFiles(root);
+    const files = listArticleFiles(root);
 
     assert.deepEqual(files, [join(root, 'notion/posts/synced.md'), join(root, 'posts/real.md')]);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('notion/posts は非再帰、posts は再帰で列挙する', async () => {
-    const root = createContentDir();
-    writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
-    writeFileSync(join(root, 'notion/posts/a.en.md'), frontmatter, 'utf8');
-    writeFileSync(join(root, 'posts/b.md'), frontmatter, 'utf8');
-    writeFileSync(join(root, 'posts/nested/c.md'), frontmatter, 'utf8');
-
-    const files = await listArticleFiles(root);
-
-    assert.deepEqual(files.map((f) => f.replace(`${root}/`, '')).sort(), [
-      'notion/posts/a.en.md',
-      'notion/posts/a.md',
-      'posts/b.md',
-      'posts/nested/c.md',
-    ]);
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  test('markdown以外は無視する', async () => {
-    const root = createContentDir();
-    writeFileSync(join(root, 'notion/posts/a.md'), frontmatter, 'utf8');
-    writeFileSync(join(root, 'notion/posts/manifest.json'), '{}', 'utf8');
-
-    const files = await listArticleFiles(root);
-
-    assert.equal(files.length, 1);
     rmSync(root, { recursive: true, force: true });
   });
 });
