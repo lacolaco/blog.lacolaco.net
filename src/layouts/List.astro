@@ -1,5 +1,6 @@
 ---
-import { getDate, getTitle, getRelativePostUrl, getChannels } from '../libs/compat';
+import { getDate, getTitle, getChannels } from '../libs/compat';
+import { getPostIdentity, getRelativePostUrl } from '../libs/post/identity';
 import { format as formatDate } from 'date-fns';
 import BaseHead from '../components/BaseHead.astro';
 import ChannelBadge from '../components/ChannelBadge.astro';
@@ -56,6 +57,7 @@ const postsByYear = Array.from(
             )}
             <ul class="list-none">
               {posts.map(({ post, translations }) => {
+                const identity = getPostIdentity(post);
                 const postChannels = showChannels ? getChannels(post) : [];
                 return (
                   <li class="[&+&]:border-t [&+&]:border-[var(--color-border-light)]">
@@ -74,13 +76,13 @@ const postsByYear = Array.from(
                         )}
                       </div>
                       <a
-                        href={getRelativePostUrl(post)}
+                        href={getRelativePostUrl(identity)}
                         data-translation-en-href={translations.en?.href}
                         data-translation-en-title={translations.en?.title}
                         class="text-base lg:text-[18px] font-semibold lg:font-bold leading-[1.5] lg:leading-[1.45] text-default no-underline hover:text-muted lg:hover:text-hover-link lg:hover:no-underline lg:group-hover:text-hover-link transition-colors duration-100 lg:after:absolute lg:after:inset-0 lg:after:content-['']"
                       >
                         <span data-translation-target>{getTitle(post)}</span>
-                        {post.data.locale === 'en' && (
+                        {identity.locale === 'en' && (
                           <span class="inline-block text-[10px] font-bold text-white bg-badge-en py-px px-1.5 rounded-[3px] ml-1.5 align-middle">EN</span>
                         )}
                         {translations.en && (

@@ -1,6 +1,6 @@
 ---
 import type { AdjacentPosts } from '../libs/query';
-import { getRelativePostUrl } from '../libs/compat';
+import { getPostIdentity, getRelativePostUrl } from '../libs/post/identity';
 
 type Props = AdjacentPosts;
 
@@ -16,7 +16,7 @@ if (!prev && !next) {
     {
       next ? (
         <a
-          href={getRelativePostUrl(next)}
+          href={getRelativePostUrl(getPostIdentity(next))}
           aria-label={`次の記事: ${next.data.title}`}
           class="group block p-4 md:p-6 rounded-lg border border-medium bg-white transition-colors hover:bg-surface"
         >
@@ -39,7 +39,7 @@ if (!prev && !next) {
     {
       prev ? (
         <a
-          href={getRelativePostUrl(prev)}
+          href={getRelativePostUrl(getPostIdentity(prev))}
           aria-label={`前の記事: ${prev.data.title}`}
           class="group block p-4 md:p-6 rounded-lg border border-medium bg-white transition-colors hover:bg-surface"
         >

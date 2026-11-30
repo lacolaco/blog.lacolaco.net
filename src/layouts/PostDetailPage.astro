@@ -16,29 +16,33 @@ import LikeButton from '../components/LikeButton';
 import ImageLightbox from '../components/ImageLightbox.astro';
 import { SITE_TITLE } from '../consts';
 import { queryAvailablePosts, type AdjacentPosts } from '@lib/query';
-import { getRelativePostUrl, getChannels } from '../libs/compat';
+import { getChannels } from '../libs/compat';
 import { resolveCanonicalUrl } from '../libs/post/canonical';
+import { getOgImagePath, getPostIdentity, getRelativePostUrl, postsForLocale } from '../libs/post/identity';
 import { getZennLinkUrl } from '../libs/post/zenn-link';
 
 type Props = {
-  entry: CollectionEntry<'posts'>;
+  entry: CollectionEntry<'posts' | 'postsEn'>;
   adjacentPosts: AdjacentPosts;
 };
 
 const { entry, adjacentPosts } = Astro.props;
-const { slug, title, tags, created_time, last_edited_time, locale, canonical_url, published, features } =
-  entry?.data;
+const identity = getPostIdentity(entry);
+const { slug, locale } = identity;
+const { title, tags, created_time, last_edited_time, canonical_url, published, features } = entry.data;
 const channels = getChannels(entry);
-const canonicalHref = resolveCanonicalUrl({ slug, locale, canonicalUrl: canonical_url, site: Astro.site! });
+const canonicalHref = resolveCanonicalUrl({ ...identity, canonicalUrl: canonical_url, site: Astro.site! });
 const isUpdated = differenceInDays(last_edited_time, created_time) > 0;
 const { Content } = await render(entry);
 
 // 言語切り替え用に同じslugの別locale記事を検索
 const allPosts = await queryAvailablePosts();
-const alternateLocalePosts = allPosts.filter(
-  (post) => post.data.slug === entry.data.slug && post.data.locale !== entry.data.locale
+const alternateLocale = locale === 'ja' ? 'en' : 'ja';
+const alternatePost = postsForLocale(allPosts, alternateLocale).find(
+  (post) => getPostIdentity(post).slug === slug
 );
-const alternatePost = alternateLocalePosts.length > 0 ? alternateLocalePosts[0] : null;
+const alternateIdentity = alternatePost && getPostIdentity(alternatePost);
+const alternateLanguage = alternateLocale === 'en' ? 'English' : '日本語';
 const zennUrl = getZennLinkUrl({ locale, canonical_url });
 ---
 
@@ -48,7 +52,7 @@ const zennUrl = getZennLinkUrl({ locale, canonical_url });
     <BaseHead
       title={`${title} | ${SITE_TITLE}`}
       description={''}
-      image={`/og/${slug}${locale === 'en' ? '.en' : ''}.png?t=${last_edited_time.getTime()}`}
+      image={`${getOgImagePath(identity)}?t=${last_edited_time.getTime()}`}
       gtagProps={{
         post_slug: `${slug}`,
         post_locale: `${locale}`,
@@ -97,15 +101,15 @@ const zennUrl = getZennLinkUrl({ locale, canonical_url });
               </span>
               <div class="flex items-center gap-0.5">
                 {
-                  alternatePost && (
+                  alternateIdentity && (
                     <a
-                      href={getRelativePostUrl(alternatePost)}
+                      href={getRelativePostUrl(alternateIdentity)}
                       class="flex items-center gap-1 p-1.5 lg:px-2 lg:py-1 rounded text-muted lg:text-tertiary text-[13px] leading-[normal] no-underline hover:text-default lg:hover:text-secondary hover:bg-gray-50 lg:hover:bg-surface transition-colors"
-                      title={`Read in ${alternatePost.data.locale === 'en' ? 'English' : '日本語'}`}
-                      aria-label={`Read in ${alternatePost.data.locale === 'en' ? 'English' : '日本語'}`}
+                      title={`Read in ${alternateLanguage}`}
+                      aria-label={`Read in ${alternateLanguage}`}
                     >
                       <span class="icon-[mdi--translate] inline-block w-5 h-5 lg:w-4 lg:h-4" />
-                      <span class="hidden lg:inline">{alternatePost.data.locale === 'en' ? 'English' : '日本語'}</span>
+                      <span class="hidden lg:inline">{alternateLanguage}</span>
                     </a>
                   )
                 }
@@ -125,7 +129,7 @@ const zennUrl = getZennLinkUrl({ locale, canonical_url });
                   )
                 }
                 <a
-                  href={`${getRelativePostUrl(entry)}.md`}
+                  href={`${getRelativePostUrl(identity)}.md`}
                   class="flex items-center gap-1 p-1.5 lg:px-2 lg:py-1 rounded text-muted lg:text-tertiary text-[13px] leading-[normal] no-underline hover:text-default lg:hover:text-secondary hover:bg-gray-50 lg:hover:bg-surface transition-colors"
                   title="View as Markdown"
                   aria-label="View as Markdown"

@@ -1,21 +1,20 @@
 import type { APIContext } from 'astro';
 import type { CollectionEntry } from 'astro:content';
 import { queryAvailablePosts } from '@lib/query';
+import { getPostIdentity, postsForLocale } from '../../libs/post/identity';
 import { readRawMarkdown } from '@lib/markdown';
 
 export async function getStaticPaths() {
   const posts = await queryAvailablePosts();
 
-  return posts
-    .filter((post) => post.data.locale !== 'en') // 日本語記事のみ
-    .map((post) => ({
-      params: {
-        slug: post.data.slug,
-      },
-      props: {
-        entry: post,
-      },
-    }));
+  return postsForLocale(posts, 'ja').map((post) => ({
+    params: {
+      slug: getPostIdentity(post).slug,
+    },
+    props: {
+      entry: post,
+    },
+  }));
 }
 
 type Props = {
@@ -37,7 +36,7 @@ export function GET({ props }: APIContext<Props>) {
       },
     });
   } catch (error) {
-    console.error(`Failed to read markdown for slug: ${entry.data.slug}`, error);
+    console.error(`Failed to read markdown for slug: ${getPostIdentity(entry).slug}`, error);
     return new Response('Not Found', { status: 404 });
   }
 }

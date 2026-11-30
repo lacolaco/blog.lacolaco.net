@@ -2,18 +2,16 @@
 import { type CollectionEntry } from 'astro:content';
 import PostDetailPage from 'src/layouts/PostDetailPage.astro';
 import { queryAvailablePosts, queryAdjacentPosts, type AdjacentPosts } from '@lib/query';
+import { getPostIdentity, postsForLocale } from '../../libs/post/identity';
 
 export async function getStaticPaths() {
   const posts = await queryAvailablePosts();
-  // 英語記事のみ（日本語記事は [slug].astro で処理）
-  const enPosts = posts.filter((post) => post.data.locale === 'en');
-
-  return enPosts.map((entry) => {
+  return postsForLocale(posts, 'en').map((entry) => {
     // ビルド時に隣接記事を事前計算
     const adjacentPosts = queryAdjacentPosts(posts, entry);
     return {
       params: {
-        slug: entry.data.slug,
+        slug: getPostIdentity(entry).slug,
       },
       props: {
         entry,
@@ -23,7 +21,7 @@ export async function getStaticPaths() {
   });
 }
 type Props = {
-  entry: CollectionEntry<'posts'>;
+  entry: CollectionEntry<'postsEn'>;
   adjacentPosts: AdjacentPosts;
 };
 const { entry, adjacentPosts } = Astro.props;

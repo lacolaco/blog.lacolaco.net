@@ -15,11 +15,7 @@ const posts = defineCollection({
     pattern: ['notion/posts/*.md', 'posts/**/*.md', '!**/*.en.md'],
     base: 'content',
   }),
-  // posts collection に入る = filename が `.en.md` ではない = locale は ja で固定。
-  // postsEn 側と対称に transform で frontmatter.locale を ja に上書きし、
-  // downstream の `data.locale === 'en'` / `!== 'en'` 分岐 (route filter / RSS / sitemap /
-  // getRelativePostUrl / [slug].astro / [slug].en.astro) で collection を source of truth にする。
-  // 「locale の唯一の出所は collection」という不変を ja/en 両方向で成立させる。
+  // locale の唯一の出所は collection (src/libs/post/identity.ts が導出する)。frontmatter.locale も collection に合わせて上書きする。
   schema: PostFrontmatter.transform((data) => ({ ...data, locale: 'ja' as const })),
 });
 
@@ -28,9 +24,6 @@ const postsEn = defineCollection({
     pattern: ['notion/posts/*.en.md', 'posts/**/*.en.md'],
     base: 'content',
   }),
-  // postsEn collection に入る = filename が .en.md = locale は en で固定。
-  // frontmatter.locale を書き忘れたり別値を書いても en に強制し、
-  // downstream の `data.locale === 'en'` 分岐 (route filter / dedup / translation) を堅牢にする。
   schema: PostFrontmatter.transform((data) => ({ ...data, locale: 'en' as const })),
 });
 
