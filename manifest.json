@@ -1583,5 +1583,12 @@
       "public/images/20261031-sendai/image.d948c44629934b78.png",
       "public/images/20261031-sendai/image.ef1307abbd75ead7.png"
     ]
+  },
+  "4293521b-014a-80d0-a10d-da7bd978b680": {
+    "lastModified": "2026-12-01T08:03:00.000Z",
+    "filePath": "content/notion/posts/angular-oxfmt-migration.md",
+    "imagePaths": [
+      "public/images/angular-oxfmt-migration/format-time.b52d1c8bd0b334c7.png"
+    ]
   }
 }
