@@ -9,11 +9,11 @@ set -euo pipefail
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 ROOT="${VERIFY_BLOG_ROOT:-/tmp/verify-blog}"
 mkdir -p "$ROOT" && ROOT="$(cd "$ROOT" && pwd)"
+command -v lsof >/dev/null || { echo "lsof is required: launch and doctor use it to check that a port belongs to this run" >&2; exit 1; }
 # 公開から 2 週間以上経った版に固定する。上げるときはこの行だけを変える
 CDT=(env CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1 npx -y -p chrome-devtools-mcp@1.13.0 chrome-devtools)
 
-# リポジトリの .npmrc を npx に読ませない (npm が pnpm 用の設定に警告を出す)。--filePath は絶対パスで渡す
-cdt() { (cd /tmp && "${CDT[@]}" "$@"); }
+cdt() { "${CDT[@]}" "$@"; }
 
 # launch の途中で失敗したら、それまでに起動したものを止める
 abort_launch() {
@@ -141,7 +141,7 @@ doctor() {
   check "worker allows CORS from the site origin" \
     sh -c "curl -sf -D - -o /dev/null -H 'origin: $SITE_URL' '$WORKER_URL/api/search?q=x&locale=ja' | grep -qi 'access-control-allow-origin: $SITE_URL'"
   check "browser daemon for session $BROWSER_SESSION running" \
-    sh -c "cd /tmp && $(printf '%q ' "${CDT[@]}") status --sessionId '$BROWSER_SESSION' | grep -qx 'chrome-devtools-mcp daemon is running.'"
+    sh -c "$(printf '%q ' "${CDT[@]}") status --sessionId '$BROWSER_SESSION' | grep -qx 'chrome-devtools-mcp daemon is running.'"
   echo "SITE_URL=$SITE_URL WORKER_URL=$WORKER_URL EVIDENCE=$RUN_DIR/evidence"
   return "$FAILED"
 }

@@ -11,7 +11,7 @@ description: blog.lacolaco.netの実物 (Astroのdevサーバーと検索APIのW
 
 ## 前提
 
-- Node.js 24以上と、リポジトリの直下で`pnpm install`済みであること。`stack.sh`は`node_modules`のastroとwranglerを直接起動する。
+- Node.js 24以上と`lsof`があり、リポジトリの直下で`pnpm install`済みであること。`stack.sh`は`node_modules`のastroとwranglerを直接起動する。
 - ブラウザは`npx`で取得する`chrome-devtools-mcp`のCLI (`chrome-devtools`) を、このrun専用のセッションとして使う。初回は取得に時間がかかる。システムのGoogle Chromeを一時プロファイルで起動する。リポジトリの`.mcp.json`のChrome DevTools MCPは既定のプロファイルを1つのブラウザで共有し、他のセッションが使っていると起動できないので、この手順では使わない。
 - 本番の認証情報は使わない。CloudflareとGCPにログインしていなくても動く。
 
