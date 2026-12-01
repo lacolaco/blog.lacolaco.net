@@ -4,10 +4,16 @@ import { fetchPageMetadata } from './fetchPageMetadata';
 // fetchをモック
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
+const logger = {
+  info: vi.fn<(msg: string) => void>(),
+  warn: vi.fn<(msg: string) => void>(),
+  error: vi.fn<(msg: string) => void>(),
+};
 
 describe('fetchPageMetadata', () => {
   beforeEach(() => {
     mockFetch.mockReset();
+    vi.clearAllMocks();
     vi.clearAllTimers();
   });
 
@@ -36,7 +42,7 @@ describe('fetchPageMetadata', () => {
         `),
       });
 
-    const result = await fetchPageMetadata('https://example.com');
+    const result = await fetchPageMetadata('https://example.com', logger);
 
     expect(result).toEqual({
       title: 'Test Title',
@@ -54,7 +60,7 @@ describe('fetchPageMetadata', () => {
       headers: new Headers(),
     });
 
-    const result = await fetchPageMetadata('https://example.com/notfound');
+    const result = await fetchPageMetadata('https://example.com/notfound', logger);
 
     expect(result).toEqual({
       title: 'https://example.com/notfound',
@@ -66,6 +72,33 @@ describe('fetchPageMetadata', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('取得の失敗を、URL とスタックトレースを含む 1 件のエラーとしてログに出す', async () => {
+    mockFetch.mockRejectedValue(new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') }));
+
+    await fetchPageMetadata('https://example.invalid/', logger);
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    const message = logger.error.mock.calls[0][0];
+    expect(message).toContain('https://example.invalid/');
+    expect(message).toContain('TypeError: fetch failed\n    at ');
+    expect(message).toContain('getaddrinfo ENOTFOUND');
+  });
+
+  it('リトライする失敗を警告としてログに出す', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 503, headers: new Headers() }).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: () => Promise.resolve('<html><head><title>T</title></head></html>'),
+    });
+
+    await fetchPageMetadata('https://example.com', logger);
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn.mock.calls[0][0]).toContain('https://example.com');
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it('全リトライ失敗でフォールバックする', async () => {
     // 3回とも503エラー
     mockFetch.mockResolvedValue({
@@ -74,7 +107,7 @@ describe('fetchPageMetadata', () => {
       headers: new Headers(),
     });
 
-    const result = await fetchPageMetadata('https://example.com');
+    const result = await fetchPageMetadata('https://example.com', logger);
 
     expect(result).toEqual({
       title: 'https://example.com',
@@ -103,7 +136,7 @@ describe('fetchPageMetadata', () => {
         `),
     });
 
-    const result = await fetchPageMetadata('https://example.com');
+    const result = await fetchPageMetadata('https://example.com', logger);
 
     expect(result.title).toBe('Recovered Title');
     expect(mockFetch).toHaveBeenCalledTimes(2);
@@ -125,7 +158,7 @@ describe('fetchPageMetadata', () => {
         `),
     });
 
-    const result = await fetchPageMetadata('https://example.com/page');
+    const result = await fetchPageMetadata('https://example.com/page', logger);
 
     expect(result.imageUrl).toBe('https://example.com/images/hero.jpg');
   });
@@ -146,7 +179,7 @@ describe('fetchPageMetadata', () => {
         `),
     });
 
-    const result = await fetchPageMetadata('https://example.com');
+    const result = await fetchPageMetadata('https://example.com', logger);
 
     expect(result.imageUrl).toBeNull();
   });
@@ -158,7 +191,7 @@ describe('fetchPageMetadata', () => {
       headers: new Headers(),
     });
 
-    const result = await fetchPageMetadata('invalid-url');
+    const result = await fetchPageMetadata('invalid-url', logger);
 
     // エラー時はurl自体を返す
     expect(result.title).toBe('invalid-url');
@@ -174,7 +207,7 @@ describe('fetchPageMetadata', () => {
       body: { cancel } as unknown as ReadableStream<Uint8Array>,
     });
 
-    const result = await fetchPageMetadata('https://example.com/file.pdf');
+    const result = await fetchPageMetadata('https://example.com/file.pdf', logger);
 
     expect(result).toEqual({
       title: 'https://example.com/file.pdf',
@@ -198,7 +231,7 @@ describe('fetchPageMetadata', () => {
       body: { cancel } as unknown as ReadableStream<Uint8Array>,
     });
 
-    const result = await fetchPageMetadata('https://example.com/file.pdf');
+    const result = await fetchPageMetadata('https://example.com/file.pdf', logger);
 
     expect(result.cacheControl).toBe('public, max-age=86400');
   });
@@ -234,7 +267,7 @@ describe('fetchPageMetadata', () => {
       body,
     });
 
-    const result = await fetchPageMetadata('https://example.com');
+    const result = await fetchPageMetadata('https://example.com', logger);
 
     expect(result.title).toBe('Streamed');
     expect(result.imageUrl).toBe('https://example.com/og.png');
@@ -270,7 +303,7 @@ describe('fetchPageMetadata', () => {
       body,
     });
 
-    const result = await fetchPageMetadata('https://example.com/broken');
+    const result = await fetchPageMetadata('https://example.com/broken', logger);
 
     // title だけは抽出できる
     expect(result.title).toBe('Broken');

@@ -18,7 +18,7 @@ export async function GET(context: APIContext): Promise<Response> {
     return new Response('Missing url parameter', { status: 400 });
   }
 
-  const metadata = await fetchPageMetadata(url);
+  const metadata = await fetchPageMetadata(url, context.logger);
   const html = buildEmbedHtml(metadata, url);
 
   return new Response(html, {
