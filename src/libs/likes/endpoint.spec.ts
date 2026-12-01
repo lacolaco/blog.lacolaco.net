@@ -28,6 +28,12 @@ vi.mock('../firestore', () => ({
 
 import { GET, POST } from '../../pages/api/likes/[slug]';
 
+const logger = {
+  info: vi.fn<(msg: string) => void>(),
+  warn: vi.fn<(msg: string) => void>(),
+  error: vi.fn<(msg: string) => void>(),
+};
+
 /** テスト用のAPIContextを生成する */
 function createContext(
   method: string,
@@ -39,6 +45,7 @@ function createContext(
     params: { slug },
     request: new Request(`http://localhost/api/likes/${slug}`, { method, headers }),
     clientAddress,
+    logger,
   } as unknown as APIContext;
 }
 
@@ -47,6 +54,7 @@ describe('API /api/likes/[slug]', () => {
     vi.useFakeTimers();
     mockGetLikeStatus.mockReset();
     mockToggleLike.mockReset();
+    logger.error.mockClear();
     // レート制限ウィンドウ(1秒)を超えて時間を進め、既存エントリをexpireさせる
     vi.advanceTimersByTime(1100);
     process.env.FIRESTORE_DATABASE = 'test-db';
@@ -126,6 +134,9 @@ describe('API /api/likes/[slug]', () => {
       const response = await GET(ctx);
 
       expect(response.status).toBe(500);
+      // エラーは 1 件のログとして、スタックトレースごと出す
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error.mock.calls[0][0]).toContain('Error: Firestore error\n    at ');
     });
   });
 
@@ -234,6 +245,9 @@ describe('API /api/likes/[slug]', () => {
       const response = await POST(ctx);
 
       expect(response.status).toBe(500);
+      // エラーは 1 件のログとして、スタックトレースごと出す
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error.mock.calls[0][0]).toContain('Error: Firestore error\n    at ');
     });
   });
 });

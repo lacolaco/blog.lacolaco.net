@@ -41,6 +41,11 @@ export default defineConfig({
   // 記事の変換設定は tools/markdown-pipeline にあり、処理系を unified にしている理由もそこに書いてある
   markdown: createMarkdownConfig(),
 
+  // Cloud Run でエラーを重大度つきの 1 エントリとして Cloud Logging に読ませる
+  logger: {
+    entrypoint: './src/libs/logging/cloud-logging-destination.ts',
+  },
+
   output: 'static',
   adapter: node({
     mode: 'standalone',
