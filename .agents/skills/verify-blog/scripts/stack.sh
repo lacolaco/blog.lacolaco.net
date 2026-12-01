@@ -55,7 +55,7 @@ launch() {
   session="$(node -e 'console.log(require("crypto").randomUUID())')"
 
   # Worker のローカル変数。--var は値の ':' で分割されるので env ファイルで渡す
-  printf 'ADMIN_TOKEN=%s\nALLOWED_ORIGIN_PATTERN=http://127\\.0\\.0\\.1:%s\n' "$token" "$site_port" >"$RUN_DIR/state/worker.env"
+  printf 'ADMIN_TOKEN=%s\nALLOWED_ORIGIN_PATTERN=^http://127\\.0\\.0\\.1:%s$\n' "$token" "$site_port" >"$RUN_DIR/state/worker.env"
 
   # set -m で各サーバーを別プロセスグループに置き、cleanup はそのグループだけを止める。
   # pnpm exec は子を別のプロセスグループへ移すので使わず、node で直接起動する。
@@ -116,8 +116,9 @@ check() { # label command...
   if "${@:2}" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; FAILED=1; fi
 }
 
-ours() { # pgid: そのグループの先頭のプロセスが、この run の起動したサーバーのままか (PID の再利用を除く)
-  ps -o command= -p "$1" 2>/dev/null | grep -qE 'node_modules/(wrangler/bin/wrangler\.js|astro/bin/astro\.mjs) dev'
+ours() { # pgid port: そのグループの先頭のプロセスが、この run がそのポートで起動したサーバーのままか (PID の再利用を除く)
+  ps -o command= -p "$1" 2>/dev/null |
+    grep -qE "node_modules/(wrangler/bin/wrangler\\.js|astro/bin/astro\\.mjs) dev .*--port $2( |\$)"
 }
 
 owns_port() { # port pgid: 待ち受けているプロセスがこの run のプロセスグループに属するか
@@ -129,8 +130,8 @@ owns_port() { # port pgid: 待ち受けているプロセスがこの run のプ
 doctor() {
   load "$1"
   FAILED=0
-  check "site process group $SITE_PGID alive" ours "$SITE_PGID"
-  check "worker process group $WORKER_PGID alive" ours "$WORKER_PGID"
+  check "site process group $SITE_PGID alive" ours "$SITE_PGID" "$SITE_PORT"
+  check "worker process group $WORKER_PGID alive" ours "$WORKER_PGID" "$WORKER_PORT"
   check "port $SITE_PORT owned by this run" owns_port "$SITE_PORT" "$SITE_PGID"
   check "port $WORKER_PORT owned by this run" owns_port "$WORKER_PORT" "$WORKER_PGID"
   check "site serves the search dialog wired to the local worker" \
@@ -152,6 +153,8 @@ browser() {
 }
 
 cleanup() {
+  local dir="${1:?RUN_DIR is required}"
+  [[ -d "$dir" ]] || { echo "FAIL no run directory at $dir" >&2; exit 1; }
   # launch が失敗したときは、launch 自身が止めて state/ を消している
   if [[ ! -f "${1%/}/state/env" ]]; then
     echo "nothing to stop: no state at ${1%/}/state (evidence, if any, is at ${1%/}/evidence)"
@@ -165,13 +168,13 @@ cleanup() {
   rt="/tmp/chrome-devtools-mcp-$BROWSER_SESSION-$(id -u)"
   [[ -n "${XDG_RUNTIME_DIR:-}" ]] && rt="$XDG_RUNTIME_DIR/chrome-devtools-mcp-$BROWSER_SESSION"
   rmdir "$rt" 2>/dev/null || true
-  for g in "$SITE_PGID" "$WORKER_PGID"; do
-    if ours "$g"; then kill -TERM -- "-$g" 2>/dev/null || true; fi
-  done
+  # 先頭のプロセスがこの run のものと確かめたグループだけを止める。TERM で先頭が先に終わっても、残った子は KILL で止める
+  local groups=()
+  ours "$SITE_PGID" "$SITE_PORT" && groups+=("$SITE_PGID")
+  ours "$WORKER_PGID" "$WORKER_PORT" && groups+=("$WORKER_PGID")
+  for g in "${groups[@]}"; do kill -TERM -- "-$g" 2>/dev/null || true; done
   sleep 2
-  for g in "$SITE_PGID" "$WORKER_PGID"; do
-    if ours "$g"; then kill -KILL -- "-$g" 2>/dev/null || true; fi
-  done
+  for g in "${groups[@]}"; do kill -KILL -- "-$g" 2>/dev/null || true; done
   rm -rf "$RUN_DIR/state"
   echo "stopped; evidence kept at $RUN_DIR/evidence"
   ls -la "$RUN_DIR/evidence"

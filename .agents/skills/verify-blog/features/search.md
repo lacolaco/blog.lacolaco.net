@@ -28,7 +28,7 @@ Preconditions:
 - 状態の文言を待つ式を変数に入れておく。
 
 ```bash
-WAIT_STATUS='async () => { for (let i = 0; i < 50; i++) { const t = document.querySelector(".ss-status")?.textContent ?? ""; if (t && !t.includes("…")) return t; await new Promise(r => setTimeout(r, 100)); } return "TIMEOUT"; }'
+WAIT_STATUS='async () => { for (let i = 0; i < 50; i++) { const t = document.querySelector(".ss-status")?.textContent ?? ""; const q = document.querySelector(".ss-input")?.value ?? ""; if (t && !t.includes("…") && t.includes(q)) return t; await new Promise(r => setTimeout(r, 100)); } return "TIMEOUT"; }'
 E=$R/evidence/search && mkdir -p $E
 ```
 
@@ -46,6 +46,7 @@ E=$R/evidence/search && mkdir -p $E
 ## Gotchas
 
 - 入力から要求までに200 msの待ちがある。固定のsleepではなく`$WAIT_STATUS`で文言を待つ。
+- `$WAIT_STATUS`は、入力欄の語を含み、読み込み中の「…」が無い文言になるまで待つ。前の語の文言は返さない。
 - 状態の読み上げ用の`status`の中身は400 ms遅れて更新される。直前の文言がsnapshotに残って見えることがある。判定は`.ss-status`の文言 (`$WAIT_STATUS`の返り値) で行う。
 - Ctrl/Cmd+Kは入力欄、テキストエリア、contenteditableにフォーカスがあるときはモーダルを開かない。
 - Enterは、矢印で結果を選んでいないときは何もしない (先頭へ勝手に移らない)。

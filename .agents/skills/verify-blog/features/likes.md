@@ -26,8 +26,8 @@ Preconditions:
 - **状態を読む。** `$S browser $R navigate_page 1 --url "$PREVIEW/posts/angular-error-boundary"`、`take_snapshot 1`。`button "いいね (<n>)"`が2つあり (この`<n>`を元の数として控える)、`list_network_requests 1 --resourceTypes fetch`に`GET .../api/likes/angular-error-boundary [200]`がある。
 - **付ける。** standardのボタンを`click 1 <uid> --includeSnapshot true`。名前が`いいね (<n+1>)`になり`pressed`。通信に`POST .../api/likes/angular-error-boundary [200]`がある。`take_snapshot 1 --filePath $E/liked.aria.txt`、`take_screenshot 1 --filePath $E/liked.png`。
 - **残ることを確かめる。** `navigate_page 1 --type reload`、`take_snapshot 1`。名前が`いいね (<n+1>)`で`pressed`のまま。
-- **外す (後始末を兼ねる)。** もう一度押す。名前が`いいね (<n>)`に戻り、`pressed`が消える。`likes-preview`を元の数に戻すため、この手順は省かない。途中の確かめで失敗して止めるときも、報告の前にボタンが`pressed`でないことを確かめ、`pressed`なら押して外す。外す前に` cleanup`しない。client IDはこのrunのChromeのlocalStorageにあり、消えると付けた1件は外せなくなる。
-- **API で数を確かめる。** `curl -s "$PREVIEW/api/likes/angular-error-boundary"`が`{"count":<n>,"liked":false}`の形を返し、`<n>`が控えた元の数と同じである。違えば報告に書く。
+- **外す (後始末を兼ねる)。** もう一度押す。名前が`いいね (<n>)`に戻り、`pressed`が消える。`likes-preview`を元の数に戻すため、この手順は省かない。途中の確かめで失敗して止めるときも、報告の前にボタンが`pressed`でないことを確かめ、`pressed`なら押して外す。外す前に`$S cleanup`しない。client IDはこのrunのChromeのlocalStorageにあり、消えると付けた1件は外せなくなる。
+- **API で数を確かめる。** `curl -s "$PREVIEW/api/likes/angular-error-boundary"`が`{"count":<n>,"liked":false}`の形を返し、`<n>`が控えた元の数と同じである。違えば報告に書く。ただし、同じ時間に他の人が同じ記事を押していれば数は変わりうるので、その可能性も添える。
 
 ## Gotchas
 
