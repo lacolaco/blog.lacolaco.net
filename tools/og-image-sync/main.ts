@@ -71,7 +71,7 @@ async function main(): Promise<void> {
 
   const resolved: ResolvedRequest = renderAll
     ? {
-        files: await listArticleFiles(join(rootDir, CONTENT_DIR)),
+        files: listArticleFiles(join(rootDir, CONTENT_DIR)),
         dropped: [],
         outOfScope: [],
         inSyncOutputOf: new Map(),

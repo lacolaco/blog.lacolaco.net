@@ -1,4 +1,4 @@
-export type Frontmatter = Record<string, unknown>;
+import type { Frontmatter } from '../post-file-reader/index.ts';
 
 export interface BuildEnFrontmatterArgs {
   jaFrontmatter: Frontmatter;

@@ -1,130 +1,47 @@
-import { readdir } from 'node:fs/promises';
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { parse as parseYaml } from 'yaml';
 import { buildOgImageFileName, computeOgImageHashFromFile } from '../../src/libs/og-image/hash.ts';
 
-/** Notion sync の出力は flat、直接執筆はサブディレクトリを許す (src/content.config.ts と対称) */
+import {
+  NotAPostError,
+  PostValidationError,
+  postTrees,
+  validatePostFile,
+  readPostFileLenient,
+  walkPostTree,
+  type PostRecord,
+} from '../post-file-reader/index.ts';
+
 export const CONTENT_DIR = 'content';
-const NOTION_POSTS_DIR = 'notion/posts';
-const AUTHORED_POSTS_DIR = 'posts';
 
 /** OG画像のR2キー接頭辞。記事slugがこれと衝突すると名前空間が重なる */
 export const OG_OUTPUT_DIR_NAME = 'og';
 
-/**
- * 記事の記述自体の不備。手書きツリーではスキップの対象になる。
- * hash算出などツール側の失敗と区別するために型を分ける。区別しないと、
- * ツールのバグで記事が黙って落ちても警告しか出ない。
- */
-export class ArticleValidationError extends Error {}
-
-/**
- * 記事ではないファイル。手書きツリーには README などが普通に混ざる。
- * 記述の不備と同じ扱いにすると、正常な混入で毎回異常が立つ
- */
-export class NotAnArticleError extends ArticleValidationError {}
-
-export type Locale = 'ja' | 'en';
-
 export interface OgImageTarget {
   filePath: string;
   slug: string;
-  locale: Locale;
+  locale: PostRecord['locale'];
   title: string;
   publishedDate: Date;
   /** R2上のオブジェクト名 */
   fileName: string;
 }
 
-/**
- * locale はファイル名から決める。
- * collection 側も `.en.md` かどうかで locale を上書きしている (src/content.config.ts) ため、
- * frontmatter の locale を出所にすると両者がずれる。
- */
-export function localeOf(filePath: string): Locale {
-  return filePath.endsWith('.en.md') ? 'en' : 'ja';
-}
-
-/** 直接執筆の記事は手で書かれるため CRLF もありうる */
-export function readFrontmatter(filePath: string): Record<string, unknown> {
-  const raw = readFileSync(filePath, 'utf8');
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw);
-  if (!match) {
-    throw new NotAnArticleError(`${filePath} に frontmatter がない`);
-  }
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(match[1]);
-  } catch (cause) {
-    // 壊れた YAML は記述の不備である。ツール側の失敗として扱うと、
-    // 手書きの記事1件で同期全体が止まる
-    throw new ArticleValidationError(`${filePath} の frontmatter を読めない: ${(cause as Error).message}`);
-  }
-  // 空の frontmatter は null に、地の文だけなら文字列に、箇条書きなら配列に、
-  // YAML のタグ次第では Set などに解決する。いずれも投げないので、そのまま返すと
-  // 後続の判定が TypeError になるか、記事でないものを未公開 (正常) として数えてしまう。
-  // 記事の frontmatter は素のオブジェクトなので、それ以外を弾く
-  if (typeof parsed !== 'object' || parsed === null || Object.getPrototypeOf(parsed) !== Object.prototype) {
-    throw new NotAnArticleError(`${filePath} の frontmatter が記事の形をしていない`);
-  }
-  return parsed as Record<string, unknown>;
-}
-
-/**
- * 記事として配信されうるかを判定する。
- *
- * 公開日は見ない。日付が到来しても記事に差分は出ないため生成が起動せず、
- * サイトだけが公開されてOG画像が404になる。予約投稿でも先に描いておく。
- *
- * ビルド側の queryAvailablePosts は `published && isPast` で絞るが、あれはURL生成の判定であり、
- * 画像を用意しておくかどうかとは別の関心である。
- *
- * なお sync は Notion 側で published のものだけを取得するため (queryFilter)、
- * content/notion/posts に未公開記事は現れない。この判定は手書きツリー向けの保険である。
- */
-export function isPublished(frontmatter: Record<string, unknown>): boolean {
-  return frontmatter.published === true;
-}
-
-export function parseTarget(
-  filePath: string,
-  rootDir: string = process.cwd(),
-  frontmatter: Record<string, unknown> = readFrontmatter(filePath),
-): OgImageTarget {
-  const slug = frontmatter.slug;
-  if (typeof slug !== 'string' || slug.length === 0) {
-    throw new ArticleValidationError(`${filePath} に slug がない`);
-  }
-  // ファイル名として書き出すため、ディレクトリを跨げる文字だけを拒む。
-  // slug は Astro 側でURL生成に使われ文字種の制限がないので、ここで狭めると正当な記事を落とす
+function buildTarget(filePath: string, rootDir: string, post: PostRecord): OgImageTarget {
+  const { slug, locale, title, createdTime } = post;
   if (slug.includes('/') || slug.includes('\\') || slug.includes('..')) {
-    throw new ArticleValidationError(`${filePath} の slug "${slug}" はファイル名に使えない`);
+    throw new PostValidationError(`${filePath} の slug "${slug}" はファイル名に使えない`);
   }
-  // R2 では記事画像 `<slug>/<file>` と OG画像 `og/<file>` が同じ名前空間に入る。
-  // ここで止めるのは sync の出力だけで、手書きの記事は対象外にするだけである
-  // (記事画像の置き場 public/images/og/ は ignore されたままなので、
-  //  そちらの記事の画像は結局コミットされない)
   if (slug === OG_OUTPUT_DIR_NAME) {
-    throw new ArticleValidationError(`${filePath} の slug "${slug}" はOG画像のR2キー接頭辞と衝突する`);
+    throw new PostValidationError(`${filePath} の slug "${slug}" はOG画像のR2キー接頭辞と衝突する`);
   }
-  const title = frontmatter.title;
-  if (typeof title !== 'string' || title.length === 0) {
-    throw new ArticleValidationError(`${filePath} に title がない`);
-  }
-  const createdTime = frontmatter.created_time;
-  if (typeof createdTime !== 'string') {
-    throw new ArticleValidationError(`${filePath} に created_time がない`);
-  }
-
-  const locale = localeOf(filePath);
   const hash = computeOgImageHashFromFile(filePath, rootDir);
   return {
     filePath,
     slug,
     locale,
     title,
-    publishedDate: new Date(createdTime),
+    publishedDate: createdTime,
     fileName: buildOgImageFileName(slug, locale, hash),
   };
 }
@@ -348,7 +265,7 @@ function isEntryPresent(path: string): boolean {
  * 引き当てると古い実体を返し、全記事が範囲外と判定される。
  */
 function notionDirOf(rootDir: string): string {
-  return toRealDir(resolve(rootDir, CONTENT_DIR, NOTION_POSTS_DIR));
+  return toRealDir(resolve(rootDir, CONTENT_DIR, postTrees.notion.directory));
 }
 
 /** 外に出ているか。外に出るパスは必ず区切りを含むか `..` そのものになる */
@@ -385,28 +302,19 @@ export type SkipReason = 'unpublished' | 'invalid' | 'not-an-article';
 
 /**
  * 公開記事なら生成対象に変換する。描かない場合は理由を返す。
- *
- * content/posts は手で書く再帰ツリーなので、frontmatter を持たないファイル (README 等) や
- * 記述の不備が紛れうる。1件で全体を止めず、記事として扱えないものは対象から外す。
- *
- * content/notion/posts は sync の出力であり、不備は異常である。黙って落とすと
- * その記事だけOG画像を持たないまま公開されるため失敗させる。
  */
 export function toTargetOrSkip(filePath: string, rootDir: string = process.cwd()): OgImageTarget | SkipReason {
   try {
-    // 同じファイルを2度読まないよう、判定に使った frontmatter をそのまま渡す
-    const frontmatter = readFrontmatter(filePath);
-    if (!isPublished(frontmatter)) {
-      return 'unpublished';
-    }
-    return parseTarget(filePath, rootDir, frontmatter);
+    const file = readPostFileLenient(filePath);
+    // 公開日に差分は発生しないため、予約投稿も先に描く。
+    if (file.frontmatter.published !== true) return 'unpublished';
+    return buildTarget(filePath, rootDir, validatePostFile(filePath, file));
   } catch (cause) {
-    // 記事の不備でない失敗 (hash算出の異常など) はツール側の問題なので握りつぶさない
-    if (isSyncOutput(filePath, rootDir) || !(cause instanceof ArticleValidationError)) {
-      throw cause;
-    }
-    console.warn(`[og-image-sync] skip ${filePath}: ${cause.message}`);
-    return cause instanceof NotAnArticleError ? 'not-an-article' : 'invalid';
+    // ハッシュ算出などのツール障害を記事のスキップとして見逃さない。
+    // 同期ツリーの公開記事を飛ばすと、公開中の記事の OG 画像が静かに欠けるので失敗させる。
+    if (!(cause instanceof PostValidationError) || isSyncOutput(filePath, rootDir)) throw cause;
+    console.warn(`[og-image-sync] skip: ${cause.message}`);
+    return cause instanceof NotAPostError ? 'not-an-article' : 'invalid';
   }
 }
 
@@ -450,7 +358,7 @@ export function resolveRequestedFiles(paths: string[], rootDir: string = process
   // サイトが参照しない画像が公開バケットに残る
   // isSyncOutput と同じ正規化を通す。ここで基準がずれると、呼び出し側が symlink を経た
   // パスを渡しただけで全件が対象外になる
-  const authoredDir = toRealDir(resolve(rootDir, CONTENT_DIR, AUTHORED_POSTS_DIR)) + sep;
+  const authoredDir = toRealDir(resolve(rootDir, CONTENT_DIR, postTrees.authored.directory)) + sep;
 
   // 実体で重複を除く。同じ記事を2つの形で渡されたときに2件とも残すと、
   // assertUniqueTargets が slug の重複として全体を落とし、原因を取り違えさせる。
@@ -567,7 +475,7 @@ export function resolveRequestedFiles(paths: string[], rootDir: string = process
  * 渡されたパスが1件も対象にならなかったら失敗させる。
  *
  * 呼び出し側 (blog-contents の sync) は blog-content.config.yaml の postsDir を基準に
- * パスを集めるが、こちらは CONTENT_DIR と NOTION_POSTS_DIR を持っている。設定を変えると
+ * パスを集めるが、こちらは CONTENT_DIR と postTrees.notion.directory を持っている。設定を変えると
  * 両者がずれ、全件が dropped に落ちて警告だけを出して正常終了する。
  * 記事は同期されOG画像だけが欠けたまま公開されるため、警告では足りない。
  *
@@ -620,88 +528,36 @@ export function assertUniqueTargets(targets: OgImageTarget[]): void {
   }
 }
 
-/**
- * markdown を列挙する。
- *
- * `*.md` という名前でもディレクトリだったり実体を失っていたりする。名前だけで記事とすると
- * 読み込みが EISDIR や ENOENT で落ち、記事の不備ではないため全体が止まる。
- * 個別指定 (resolveRequestedFiles) と同じ分類をここでも行い、経路で扱いを変えない。
- */
-async function listMarkdown(
-  dir: string,
-  recursive: boolean,
-  anomalies: WalkAnomalies,
-  isRoot = false,
-): Promise<string[]> {
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch (cause) {
-    // ディレクトリの不在だけを許容する。権限エラー等を空扱いにすると
-    // 記事0件と誤認し、何も生成しないまま成功したように見えてしまう。
-    // 実体を失った symlink も readdir は ENOENT を返すが、これは不在ではない。
-    // 入口が残っているので lstat で区別する (classifyEntry と同じ規準)
-    const code = (cause as NodeJS.ErrnoException).code;
-    if (code !== 'ENOENT' || isEntryPresent(dir)) {
-      // ここで throw すると、この後に列挙されるはずだった異常が消える。
-      // どのディレクトリが読めなかったかは呼び出し側がまとめて報告する。
-      // errno を残す。恒久的な権限の問題 (EACCES) と一過性の枯渇 (EMFILE) を取り違えない
-      (isRoot ? anomalies.roots : anomalies.unlistable).push(`${dir} (${code ?? 'unknown'})`);
-    }
-    return [];
-  }
-
+function classifyPostTree(contentDir: string, tree: keyof typeof postTrees, anomalies: WalkAnomalies): string[] {
+  const { directory, recursive } = postTrees[tree];
   const files: string[] = [];
-  for (const entry of entries) {
-    const fullPath = join(dir, entry.name);
-    // 実体のディレクトリは名前を問わず再帰の対象。`foo.md` という名前でも、
-    // その中の記事は個別指定なら対象になる。ここで下を見ないと --all だけ記事が欠ける
-    if (entry.isDirectory()) {
-      if (recursive) {
-        files.push(...(await listMarkdown(fullPath, recursive, anomalies)));
-      } else if (entry.name.endsWith('.md')) {
-        // 記事の名前で記事でない。個別指定も同じものを異常として扱う
-        anomalies.directories.push(fullPath);
-      }
-      // 記事でない名前のディレクトリは、flat なツリーでは個別指定も黙って落とす。
-      // ここで異常にすると経路差になるので、何もしない
-      continue;
-    }
-    if (!entry.name.endsWith('.md')) {
-      // 実体を失った symlink は、その先がディレクトリだったなら中の記事ごと消える。
-      // 隠れうるのは再帰するツリーだけなので、flat なツリーでは異常にしない。
-      // 種別は実体がないので分からず、止めると記事と無関係な1件で生成全体が落ちる
-      if (recursive && entry.isSymbolicLink()) {
-        // 実体を失ったものと、実体はあるが辿れないものを分ける。混ぜると、
-        // 権限で届かないだけの symlink を「消えた」と報告して探す先を誤らせる
-        const { state, code } = statusOf(fullPath);
-        if (state === 'absent') {
-          anomalies.danglingLinks.push(fullPath);
-        } else if (state === 'unreadable') {
-          // 判断の根拠になった理由をそのまま残す。readdir の失敗と同じ形にして突き合わせられるようにする
-          anomalies.unresolvableLinks.push(`${fullPath} (${code ?? 'unknown'})`);
+  for (const item of walkPostTree(join(contentDir, directory), recursive, 'physical')) {
+    const { path } = item;
+    switch (item.kind) {
+      case 'file':
+        files.push(path);
+        break;
+      case 'directory-error': {
+        const code = (item.error as NodeJS.ErrnoException).code;
+        if (code !== 'ENOENT' || isEntryPresent(path)) {
+          (item.isRoot ? anomalies.roots : anomalies.unlistable).push(`${path} (${code ?? 'unknown'})`);
         }
+        break;
       }
-      continue;
-    }
-    // 通常のファイルは dirent で確定する。記事ごとに stat を足すと --all で全記事分になる
-    if (entry.isFile()) {
-      files.push(fullPath);
-      continue;
-    }
-    // 親は readdir が通っている。祖先の遡りは即座に終わる
-    const kind = classifyEntry(fullPath, dir);
-    if (kind === 'directory') {
-      anomalies.directories.push(fullPath);
-      continue;
-    }
-    if (kind === 'unreadable') {
-      anomalies.unreadable.push(fullPath);
-      continue;
-    }
-    // 列挙と分類の間に消えた記事は落とすだけにする。個別指定も不在は対象外にする
-    if (kind === 'present') {
-      files.push(fullPath);
+      case 'other': {
+        if (!item.entry.name.endsWith('.md')) {
+          // 再帰ツリーの壊れたリンクは、配下の記事を隠している可能性がある。
+          const { state, code } = statusOf(path);
+          if (state === 'absent') anomalies.danglingLinks.push(path);
+          if (state === 'unreadable') anomalies.unresolvableLinks.push(`${path} (${code ?? 'unknown'})`);
+          break;
+        }
+        const kind = classifyEntry(path, item.parent);
+        if (kind === 'directory') anomalies.directories.push(path);
+        if (kind === 'unreadable') anomalies.unreadable.push(path);
+        if (kind === 'present') files.push(path);
+        break;
+      }
     }
   }
   return files;
@@ -716,15 +572,11 @@ async function listMarkdown(
  * 手書きツリーは空でもよいが、sync の出力が空なのは異常である。
  * 個別指定 (resolveRequestedFiles) と同じ扱いにする。
  */
-export async function listArticleFiles(contentDir: string): Promise<string[]> {
+export function listArticleFiles(contentDir: string): string[] {
   const notionAnomalies = emptyAnomalies();
   const authoredAnomalies = emptyAnomalies();
-  // listMarkdown は途中で投げない。異常を積んで最後まで歩くので、
-  // 片方の失敗でもう片方の診断が消えることはない
-  const [notion, authored] = await Promise.all([
-    listMarkdown(join(contentDir, NOTION_POSTS_DIR), false, notionAnomalies, true),
-    listMarkdown(join(contentDir, AUTHORED_POSTS_DIR), true, authoredAnomalies, true),
-  ]);
+  const notion = classifyPostTree(contentDir, 'notion', notionAnomalies);
+  const authored = classifyPostTree(contentDir, 'authored', authoredAnomalies);
 
   // 対象外にしたものを先に出す。あとの throw より後ろに置くと、
   // 読めない記事と重なったときにこちらの診断だけが消える。
@@ -750,7 +602,9 @@ export async function listArticleFiles(contentDir: string): Promise<string[]> {
   // Notion 記事を全件落としたまま成功してしまう (main にあった0件ガードはこれに置き換えた)。
   // 読めなかった場合は手前の報告が先に出るので、ここには不在と空だけが来る
   if (notion.length === 0) {
-    throw new Error(`${join(contentDir, NOTION_POSTS_DIR)} に記事が1件もない。実行位置とチェックアウトを確認する`);
+    throw new Error(
+      `${join(contentDir, postTrees.notion.directory)} に記事が1件もない。実行位置とチェックアウトを確認する`,
+    );
   }
 
   return [...notion, ...authored];

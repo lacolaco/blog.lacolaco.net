@@ -1,12 +1,12 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { readFile, writeFile, unlink, readdir } from 'node:fs/promises';
+import { writeFile, unlink } from 'node:fs/promises';
 import * as path from 'node:path';
+import { PostValidationError, postTrees, readPostFileLenient, type PostFile } from '../post-file-reader/index.ts';
 import { errorMessage } from './ast-utils.ts';
-import { classifyFile, jaToEnPath } from './discover.ts';
+import { classifyFile, jaToEnPath, listJaFiles, readEn } from './discover.ts';
 import type { CodeTranslatorClient } from './code-translator.ts';
 import type { ProofreaderClient } from './proofreader.ts';
-import { splitFrontmatter, translateOne, DEFAULT_MODEL, type GeminiClient } from './translator.ts';
-import type { Frontmatter } from './frontmatter.ts';
+import { translateOne, DEFAULT_MODEL, type GeminiClient } from './translator.ts';
 
 const SYSTEM_INSTRUCTION = `You are a professional technical translator specializing in Japanese-to-English translation of personal technology blog articles.
 
@@ -239,43 +239,7 @@ interface Stats {
   protectedManual: number;
 }
 
-async function listJaFiles(contentDir: string): Promise<string[]> {
-  const entries = await readdir(contentDir, { withFileTypes: true });
-  const jaFiles: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    if (!entry.name.endsWith('.md')) continue;
-    if (entry.name.endsWith('.en.md')) continue;
-    jaFiles.push(path.join(contentDir, entry.name));
-  }
-  return jaFiles;
-}
-
-type ReadEnResult =
-  | { kind: 'present'; content: string; frontmatter: Frontmatter }
-  | { kind: 'absent' }
-  | { kind: 'parse-error'; error: unknown };
-
-async function readEn(enPath: string): Promise<ReadEnResult> {
-  let content: string;
-  try {
-    content = await readFile(enPath, 'utf8');
-  } catch (e) {
-    // ファイル不在は absent。それ以外（権限・I/O）は伝播
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'absent' };
-    throw e;
-  }
-  try {
-    const { frontmatter } = splitFrontmatter(content);
-    return { kind: 'present', content, frontmatter };
-  } catch (e) {
-    // パース不能な en は手動翻訳の破損か自動翻訳の破損か区別できない。
-    // 手動 en を上書きするリスクを避けるため、当該記事は failed として skip する
-    return { kind: 'parse-error', error: e };
-  }
-}
-
-async function main(): Promise<void> {
+export async function main(contentRoot = path.resolve(import.meta.dirname, '../../content')): Promise<void> {
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL ?? DEFAULT_MODEL;
 
@@ -284,16 +248,16 @@ async function main(): Promise<void> {
     return;
   }
 
-  const rootDir = new URL('../..', import.meta.url).pathname;
   // auto-translate のスコープは Notion 由来 (`content/notion/posts/`) に限定する。
   // 直接執筆ディレクトリ `content/posts/` は対象外: frontmatter の `auto_translate` フラグや
   // structured metadata を Notion の database property 経由で立てる前提のパイプライン設計のため、
   // 直接執筆記事の翻訳が必要な場合は手書きで `<slug>.en.md` を作る (auto-translate は手動 en を
   // 上書きせず skip する protect-manual 経路がある)。AGENTS.md §2b 参照。
-  const contentDir = path.join(rootDir, 'content/notion/posts');
-  const jaFiles = await listJaFiles(contentDir);
+  const jaFiles = listJaFiles(contentRoot);
 
-  console.log(`[auto-translate] scanning ${jaFiles.length} ja files in ${contentDir}`);
+  console.log(
+    `[auto-translate] scanning ${jaFiles.length} ja files in ${path.join(contentRoot, postTrees.notion.directory)}`,
+  );
   console.log(`[auto-translate] model: ${model}`);
 
   // GoogleGenAI は内部で HTTP クライアントを保持するため、3 用途で 1 インスタンスを共有する
@@ -314,38 +278,30 @@ async function main(): Promise<void> {
     const enPath = jaToEnPath(jaPath);
     const baseName = path.basename(jaPath);
 
-    let jaContent: string;
-    let ja: Frontmatter;
+    let ja: PostFile;
     try {
-      jaContent = await readFile(jaPath, 'utf8');
-      ja = splitFrontmatter(jaContent).frontmatter;
+      ja = readPostFileLenient(jaPath);
     } catch (e) {
-      console.error(`[auto-translate] ja parse error for ${baseName}: ${errorMessage(e)}`);
+      console.error(`[auto-translate] failed to read ja for ${jaPath}: ${errorMessage(e)}`);
       stats.failed++;
       continue;
     }
 
-    let enFile: ReadEnResult;
+    let en: PostFile | undefined;
     try {
-      enFile = await readEn(enPath);
+      en = readEn(enPath);
     } catch (e) {
-      // 権限エラー等の I/O 異常は当該記事を失敗扱いにして継続
-      console.error(`[auto-translate] failed to read en for ${baseName}: ${errorMessage(e)}`);
+      if (e instanceof PostValidationError) {
+        console.error(
+          `[auto-translate] en frontmatter unreadable for ${enPath}: ${e.message} — skipping to protect potentially manual en`,
+        );
+      } else {
+        console.error(`[auto-translate] failed to read en for ${enPath}: ${errorMessage(e)}`);
+      }
       stats.failed++;
       continue;
     }
-    if (enFile.kind === 'parse-error') {
-      // YAML 破損した en が手動 en か自動 en か区別できない。手動 en の保護を優先して skip
-      console.error(
-        `[auto-translate] en frontmatter parse error for ${path.basename(enPath)}: ${errorMessage(enFile.error)} — skipping to protect potentially manual en`,
-      );
-      stats.failed++;
-      continue;
-    }
-    const enFrontmatter = enFile.kind === 'present' ? enFile.frontmatter : null;
-    const enContent = enFile.kind === 'present' ? enFile.content : null;
-
-    const action = classifyFile({ jaPath, enPath, ja, en: enFrontmatter });
+    const action = classifyFile({ jaPath, enPath, ja: ja.frontmatter, en: en?.frontmatter });
 
     switch (action.kind) {
       case 'skip':
@@ -371,9 +327,8 @@ async function main(): Promise<void> {
       case 'evaluate-cache': {
         const result = await translateOne({
           jaPath,
-          enPath,
-          jaContent,
-          enContent,
+          ja,
+          en: en ?? null,
           geminiClient: client,
           proofreaderClient: proofreader,
           codeTranslatorClient: codeTranslator,
@@ -416,10 +371,10 @@ async function main(): Promise<void> {
   console.log('[auto-translate] summary:', stats);
 }
 
-main().catch((e) => {
-  // ループ内の per-article エラー（API 失敗等）は main 内で既に catch して stats.failed に集計している。
-  // ここに到達するのはインフラ障害（readdir ENOENT・モジュール初期化失敗等）のみ。
-  // 設定ミスをサイレントに見逃さないため exit 1 で失敗を明示する
-  console.error('[auto-translate] fatal infrastructure error:', e);
-  process.exit(1);
-});
+if (import.meta.main) {
+  main().catch((e) => {
+    // Notion ルート不在 (ENOENT) など、実行全体に関わる異常は終了コードに反映する。
+    console.error('[auto-translate] fatal infrastructure error:', e);
+    process.exit(1);
+  });
+}

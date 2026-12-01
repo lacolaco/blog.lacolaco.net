@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, describe } from 'node:test';
-import { classifyFile, jaToEnPath } from './discover.ts';
+import { NotAPostError, PostValidationError, readPostFileLenient } from '../post-file-reader/index.ts';
+import { classifyFile, jaToEnPath, readEn } from './discover.ts';
 
 const JA_AUTO_ON = { locale: 'ja', auto_translate: true };
 const JA_AUTO_OFF = { locale: 'ja', auto_translate: false };
@@ -10,9 +14,56 @@ const EN_MANUAL = { locale: 'en', title: 'Manual translation' };
 
 const PATHS = { ja: '/x/foo.md', en: '/x/foo.en.md' } as const;
 
+for (const [frontmatter, reason] of [
+  ['locale: ja\nauto_translate: false', 'auto-translate-disabled'],
+  ['locale: en\nauto_translate: true', 'not-ja-locale'],
+]) {
+  test(`記事の必須項目がなくても翻訳対象外なら skip する (${reason})`, (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'auto-translate-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const jaPath = join(root, 'post.md');
+    writeFileSync(jaPath, `---\n${frontmatter}\n---\n\nbody\n`);
+    assert.deepEqual(
+      classifyFile({
+        jaPath,
+        enPath: jaToEnPath(jaPath),
+        ja: readPostFileLenient(jaPath).frontmatter,
+        en: undefined,
+      }),
+      { kind: 'skip', reason },
+    );
+  });
+}
+
+test('既存 en が壊れていてもファイル不在として扱わない', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'auto-translate-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const en = join(root, 'post.en.md');
+  assert.equal(readEn(en), undefined);
+  writeFileSync(en, 'body\n');
+  assert.throws(() => readEn(en), NotAPostError);
+  writeFileSync(en, '---\n: not valid yaml :\n  - missing\n---\n\nbody\n');
+  assert.throws(() => readEn(en), PostValidationError);
+  assert.throws(() => readEn(root), { code: 'EISDIR' });
+});
+
+test('必須項目を欠く手動 en も保護する', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'auto-translate-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const enPath = join(root, 'post.en.md');
+  writeFileSync(enPath, '---\nlocale: en\n---\n\nbody\n');
+  const en = readEn(enPath);
+  assert.ok(en);
+  assert.equal(en.body, 'body\n');
+  assert.equal(
+    classifyFile({ jaPath: join(root, 'post.md'), enPath, ja: JA_AUTO_ON, en: en.frontmatter }).kind,
+    'protect-manual',
+  );
+});
+
 describe('classifyFile', () => {
   test('ja + auto_translate=true + en 不在 → translate', () => {
-    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_ON, en: null });
+    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_ON, en: undefined });
     assert.equal(action.kind, 'translate');
   });
 
@@ -27,7 +78,7 @@ describe('classifyFile', () => {
   });
 
   test('ja + auto_translate=false + en 不在 → skip', () => {
-    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_OFF, en: null });
+    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_OFF, en: undefined });
     assert.equal(action.kind, 'skip');
   });
 
@@ -42,7 +93,7 @@ describe('classifyFile', () => {
   });
 
   test('ja + auto_translate フラグ不在 → auto_translate=false と同等', () => {
-    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_NO_FLAG, en: null });
+    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_NO_FLAG, en: undefined });
     assert.equal(action.kind, 'skip');
   });
 
@@ -51,13 +102,13 @@ describe('classifyFile', () => {
       jaPath: PATHS.ja,
       enPath: PATHS.en,
       ja: { locale: 'en', auto_translate: true },
-      en: null,
+      en: undefined,
     });
     assert.equal(action.kind, 'skip');
   });
 
   test('translate アクションは jaPath と enPath を返す', () => {
-    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_ON, en: null });
+    const action = classifyFile({ jaPath: PATHS.ja, enPath: PATHS.en, ja: JA_AUTO_ON, en: undefined });
     if (action.kind !== 'translate') throw new Error('expected translate');
     assert.equal(action.jaPath, PATHS.ja);
     assert.equal(action.enPath, PATHS.en);

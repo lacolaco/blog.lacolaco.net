@@ -1,15 +1,18 @@
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, describe, mock } from 'node:test';
 import {
   computeBodyHash,
   translateOne,
   joinFrontmatter,
-  splitFrontmatter,
   PROMPT_VERSION,
   type GeminiClient,
   type TranslateOneArgs,
 } from './translator.ts';
+import { readPostFileLenient } from '../post-file-reader/index.ts';
 import { buildEnFrontmatter } from './frontmatter.ts';
 import type { ProofreaderClient } from './proofreader.ts';
 import type { CodeTranslatorClient } from './code-translator.ts';
@@ -20,6 +23,17 @@ const okProofreader: ProofreaderClient = () => Promise.resolve({ ok: true, issue
 const noopCodeTranslator: CodeTranslatorClient = (code) => Promise.resolve(code);
 
 const MODEL = 'test-model';
+
+function readFixture(file: string, markdown: string) {
+  const root = mkdtempSync(join(tmpdir(), 'translator-'));
+  try {
+    const path = join(root, file);
+    writeFileSync(path, markdown, 'utf8');
+    return readPostFileLenient(path);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 const JA_CONTENT_BASIC = `---
 title: 'タイトル'
@@ -112,56 +126,9 @@ function makeOkClient(output = { title_en: 'Title', body_en: TRANSLATED_BODY_OK_
   return mock.fn(() => Promise.resolve(output));
 }
 
-describe('splitFrontmatter / joinFrontmatter', () => {
-  test('frontmatter と本文を分離する', () => {
-    const content = `---\ntitle: 'X'\nslug: 'y'\n---\n\nbody text\n`;
-    const { frontmatter, body } = splitFrontmatter(content);
-    assert.equal(frontmatter.title, 'X');
-    assert.equal(frontmatter.slug, 'y');
-    assert.equal(body, 'body text\n');
-  });
-
-  test('frontmatter なしは throw', () => {
-    assert.throws(() => splitFrontmatter('no frontmatter\n'));
-  });
-
-  test('joinFrontmatter は ---\\n で囲んだ YAML + 空行 + 本文を返す', () => {
-    const result = joinFrontmatter({ title: 'X', slug: 'y' }, 'body text\n');
-    assert.match(result, /^---\n[\s\S]+\n---\n\nbody text\n$/);
-  });
-
-  test('round-trip: split → join で frontmatter / body が保持される', () => {
-    const original = joinFrontmatter(
-      { title: 'タイトル', slug: 'slug', tags: ['a', 'b'], published: true },
-      'body content\n\n## section\n\ntext\n',
-    );
-    const { frontmatter, body } = splitFrontmatter(original);
-    const round = joinFrontmatter(frontmatter, body);
-    assert.equal(round, original);
-  });
-
-  test('round-trip: 引用符を含むタイトルでも壊れない', () => {
-    const original = joinFrontmatter({ title: "It's a 'test'" }, 'body\n');
-    const { frontmatter } = splitFrontmatter(original);
-    assert.equal(frontmatter.title, "It's a 'test'");
-    const round = joinFrontmatter(frontmatter, splitFrontmatter(original).body);
-    assert.equal(round, original);
-  });
-
-  test('round-trip: 空ボディでも壊れない', () => {
-    const original = joinFrontmatter({ title: 'X' }, '');
-    const { frontmatter, body } = splitFrontmatter(original);
-    assert.equal(body, '');
-    const round = joinFrontmatter(frontmatter, body);
-    assert.equal(round, original);
-  });
-
-  test('round-trip: ネストオブジェクト（features）でも保持される', () => {
-    const original = joinFrontmatter({ title: 'X', features: { katex: false, mermaid: true, tweet: false } }, 'body\n');
-    const { frontmatter, body } = splitFrontmatter(original);
-    const round = joinFrontmatter(frontmatter, body);
-    assert.equal(round, original);
-  });
+test('joinFrontmatter は区切り行と空行を付けて YAML と本文を書き出す', () => {
+  const result = joinFrontmatter({ title: 'X', slug: 'y' }, 'body text\n');
+  assert.match(result, /^---\n[\s\S]+\n---\n\nbody text\n$/);
 });
 
 describe('computeBodyHash', () => {
@@ -215,12 +182,18 @@ describe('computeBodyHash', () => {
 });
 
 describe('translateOne', () => {
-  function makeArgs(overrides: Partial<TranslateOneArgs> = {}): TranslateOneArgs {
+  function makeArgs({
+    jaContent = JA_CONTENT_BASIC,
+    enContent = null,
+    ...overrides
+  }: Partial<Omit<TranslateOneArgs, 'ja' | 'en'>> & {
+    jaContent?: string;
+    enContent?: string | null;
+  } = {}): TranslateOneArgs {
     return {
       jaPath: '/x/sample.md',
-      enPath: '/x/sample.en.md',
-      jaContent: JA_CONTENT_BASIC,
-      enContent: null,
+      ja: readFixture('sample.md', jaContent),
+      en: enContent === null ? null : readFixture('sample.en.md', enContent),
       geminiClient: makeOkClient(),
       proofreaderClient: okProofreader,
       codeTranslatorClient: noopCodeTranslator,
@@ -230,6 +203,24 @@ describe('translateOne', () => {
   }
 
   describe('キャッシュ判定', () => {
+    test('記事の必須項目がなくてもタイトルを空文字として翻訳する', async () => {
+      const jaContent = '---\nlocale: ja\nauto_translate: true\n---\n\n本文\n';
+      const geminiClient = mock.fn<GeminiClient>(() => Promise.resolve({ title_en: 'Title', body_en: 'Body\n' }));
+      const result = await translateOne(makeArgs({ jaContent, geminiClient }));
+      assert.equal(result.kind, 'translated');
+      assert.equal(geminiClient.mock.calls[0].arguments[0].title, '');
+    });
+
+    test('記事の必須項目がなくても一致する本文ハッシュを使う', async () => {
+      const jaContent = '---\nlocale: ja\nauto_translate: true\ntitle: 42\n---\n\n本文\n';
+      const hash = computeBodyHash('本文\n', '', MODEL);
+      const enContent = joinFrontmatter({ auto_translated_from: hash }, 'Body\n');
+      const geminiClient = mock.fn(makeOkClient());
+      const result = await translateOne(makeArgs({ jaContent, enContent, geminiClient }));
+      assert.equal(result.kind, 'frontmatter-only');
+      assert.equal(geminiClient.mock.calls.length, 0);
+    });
+
     test('en 未存在 → API 呼んで全体書き出し', async () => {
       const client = makeOkClient();
       const result = await translateOne(makeArgs({ geminiClient: client }));
@@ -239,7 +230,7 @@ describe('translateOne', () => {
 
     test('body_hash 一致 + frontmatter コピー結果も同一 → API 呼ばず skip', async () => {
       const ja = buildJaContent();
-      const { body: jaBody } = splitFrontmatter(ja);
+      const { body: jaBody } = readFixture('sample.md', ja);
       const hash = computeBodyHash(jaBody, 'タイトル', MODEL);
       const en = buildEnContent(hash);
       const client = makeOkClient();
@@ -260,7 +251,7 @@ describe('translateOne', () => {
 
     test('body_hash 一致 + ja の tags 変更 → API 呼ばず frontmatter のみ更新', async () => {
       const ja = buildJaContent();
-      const { body: jaBody } = splitFrontmatter(ja);
+      const { body: jaBody } = readFixture('sample.md', ja);
       const hash = computeBodyHash(jaBody, 'タイトル', MODEL);
       // 既存 en は古い tags を持つ
       const en = buildEnContent(hash, TRANSLATED_BODY_OK, { tags: ['old-tag'] });
@@ -604,22 +595,13 @@ describe('translateOne', () => {
   });
 
   describe('defense-in-depth: 手動 en の保護', () => {
-    test('enContent が YAML パース不能 → API 呼ばず failed を返す', async () => {
-      const ja = buildJaContent();
-      const corruptedEn = '---\n: not valid yaml :\n  - missing\n---\n\nbody\n';
-      const client = makeOkClient();
-      const result = await translateOne(makeArgs({ jaContent: ja, enContent: corruptedEn, geminiClient: client }));
-      assert.equal(result.kind, 'failed');
-      assert.equal((client as unknown as { mock: { calls: unknown[] } }).mock.calls.length, 0);
-      assert.ok('reason' in result && result.reason.includes('parse error'));
-    });
-
     test('enContent が手動 en（auto_translated_from なし）→ API 呼ばず failed を返す', async () => {
       const ja = buildJaContent();
       // 手動翻訳された en（auto_translated_from フィールドなし）
       const manualEn = joinFrontmatter(
         {
           title: 'Manual Title',
+          created_time: '2025-01-01T00:00:00.000Z',
           slug: 'sample',
           locale: 'en',
           tags: [],
