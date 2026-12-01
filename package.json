@@ -25,7 +25,7 @@
     "prepare": "husky",
     "postinstall": "astro sync"
   },
-  "packageManager": "pnpm@10.34.9",
+  "packageManager": "pnpm@12.23.0",
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.10",
     "@astrojs/node": "11.1.14",
@@ -98,10 +98,5 @@
     "vitest": "5.1.2",
     "wrangler": "4.168.0",
     "zod": "^3.22.4"
-  },
-  "pnpm": {
-    "overrides": {
-      "uuid": ">=10"
-    }
   }
 }
