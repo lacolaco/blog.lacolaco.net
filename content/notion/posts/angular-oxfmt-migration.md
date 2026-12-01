@@ -3,7 +3,7 @@ title: 'AngularプロジェクトにOxfmtを導入する'
 slug: 'angular-oxfmt-migration'
 icon: ''
 created_time: '2026-12-01T08:03:00.000Z'
-last_edited_time: '2026-12-01T08:03:00.000Z'
+last_edited_time: '2026-12-01T08:54:00.000Z'
 tags:
   - 'Agent Skills'
   - 'Oxfmt'
@@ -14,6 +14,7 @@ canonical_url: 'https://zenn.dev/lacolaco/articles/angular-oxfmt-migration'
 channels:
   - 'Angular'
 notion_url: 'https://app.notion.com/p/Angular-Oxfmt-4293521b014a80d0a10dda7bd978b680'
+auto_translate: true
 features:
   katex: false
   mermaid: false
