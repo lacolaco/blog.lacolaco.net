@@ -1,19 +1,18 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { stringify as stringifyYaml } from 'yaml';
 import {
-  computeOgImageHash,
-  computeOgImageHashFromFile,
   computeRendererFingerprint,
-  buildOgImageFileName,
+  getOgImageIdentity,
+  OgImageSlugError,
   RENDERER_SOURCE_FILES,
   RENDERER_DEPENDENCIES,
 } from './hash';
 
 const markdown = '---\ntitle: テスト記事\n---\n\n本文である。\n';
-const fingerprint = 'ffffffffffffffff';
 
 const createdDirs: string[] = [];
 
@@ -63,26 +62,6 @@ function writeLockfile(
 function defaultVersions(): Record<string, string> {
   return Object.fromEntries(RENDERER_DEPENDENCIES.map((name) => [name, '1.0.0']));
 }
-
-describe('computeOgImageHash', () => {
-  // ビルド時 (og:image のURL組み立て) とCI (画像生成) で同じ値になる必要がある
-  it('同じmarkdownと同じfingerprintなら同じhashを返す', () => {
-    expect(computeOgImageHash(markdown, fingerprint)).toBe(computeOgImageHash(markdown, fingerprint));
-  });
-
-  it('markdownが変わればhashが変わる', () => {
-    expect(computeOgImageHash(markdown, fingerprint)).not.toBe(computeOgImageHash(`${markdown}追記。\n`, fingerprint));
-  });
-
-  it('fingerprintが変わればhashが変わる', () => {
-    expect(computeOgImageHash(markdown, fingerprint)).not.toBe(computeOgImageHash(markdown, '0000000000000000'));
-  });
-
-  // 既存の画像ファイル (image.c2f096b42f92d4ef.png 等) と同じ16桁hexに揃える
-  it('16桁の小文字hexを返す', () => {
-    expect(computeOgImageHash(markdown, fingerprint)).toMatch(/^[0-9a-f]{16}$/);
-  });
-});
 
 describe('computeRendererFingerprint', () => {
   it('16桁の小文字hexを返す', () => {
@@ -187,37 +166,86 @@ describe('computeRendererFingerprint', () => {
   });
 });
 
-describe('computeOgImageHashFromFile', () => {
-  // ビルド時とCIが「同じファイルの全文」以外を入力にできないことがこの関数の存在理由
-  it('ファイル全文をそのまま入力としたhashと一致する', () => {
+describe('getOgImageIdentity', () => {
+  it('ファイル全文のバイト列から同じファイル名を返す', () => {
+    const root = createFakeRoot();
+    const filePath = join(root, 'post.md');
+    const bytes = Buffer.concat([Buffer.from(markdown), Buffer.from([0xff])]);
+    writeFileSync(filePath, bytes);
+    const post = { filePath, slug: 'my-post', locale: 'ja' } satisfies Parameters<typeof getOgImageIdentity>[0];
+    const hash = createHash('sha256')
+      .update(`${computeRendererFingerprint(root)}\0`)
+      .update(bytes)
+      .digest('hex')
+      .slice(0, 16);
+
+    const identity = getOgImageIdentity(post, root);
+    expect(identity.fileName).toBe(`my-post.ja.${hash}.png`);
+    expect(getOgImageIdentity(post, root)).toEqual(identity);
+  });
+
+  it.each([
+    ['frontmatterのタイトル', markdown.replace('テスト記事', '新しいタイトル')],
+    ['本文', `${markdown}追記。\n`],
+  ])('%sだけを変えてもファイル名が変わる', (_, changed) => {
     const dir = createTempDir('og-hash-');
     const filePath = join(dir, 'post.md');
-    writeFileSync(filePath, markdown, 'utf8');
+    const post = { filePath, slug: 'my-post', locale: 'ja' } satisfies Parameters<typeof getOgImageIdentity>[0];
+    writeFileSync(filePath, markdown);
+    const before = getOgImageIdentity(post);
+    writeFileSync(filePath, changed);
 
-    expect(computeOgImageHashFromFile(filePath)).toBe(computeOgImageHash(markdown, computeRendererFingerprint()));
+    expect(getOgImageIdentity(post).fileName).not.toBe(before.fileName);
   });
 
-  // frontmatter に title があるため、本文だけを入力にするとタイトル変更が反映されない
-  it('frontmatterのtitleだけが違うファイルで異なるhashになる', () => {
+  it('レンダラの変更が複数の記事のファイル名に反映される', () => {
+    const root = createFakeRoot();
+    const posts = ['first', 'second'].map(
+      (slug) =>
+        ({
+          filePath: join(root, `${slug}.md`),
+          slug,
+          locale: 'ja',
+        }) satisfies Parameters<typeof getOgImageIdentity>[0],
+    );
+    for (const post of posts) {
+      writeFileSync(post.filePath, markdown.replace('テスト記事', post.slug));
+    }
+    const before = posts.map((post) => getOgImageIdentity(post, root).fileName);
+    writeFileSync(join(root, RENDERER_SOURCE_FILES[0]), 'changed');
+
+    for (const [index, post] of posts.entries()) {
+      expect(getOgImageIdentity(post, root).fileName).not.toBe(before[index]);
+    }
+  });
+
+  it('slugと内容が同じでもlocaleが違えば別のファイル名になる', () => {
     const dir = createTempDir('og-hash-');
-    const a = join(dir, 'a.md');
-    const b = join(dir, 'b.md');
-    writeFileSync(a, "---\ntitle: '古いタイトル'\n---\n\n本文である。\n", 'utf8');
-    writeFileSync(b, "---\ntitle: '新しいタイトル'\n---\n\n本文である。\n", 'utf8');
+    const filePath = join(dir, 'post.md');
+    writeFileSync(filePath, markdown);
 
-    expect(computeOgImageHashFromFile(a)).not.toBe(computeOgImageHashFromFile(b));
-  });
-});
-
-describe('buildOgImageFileName', () => {
-  it('slug.locale.hash.png 形式のファイル名を組み立てる', () => {
-    expect(buildOgImageFileName('my-post', 'ja', 'c2f096b42f92d4ef')).toBe('my-post.ja.c2f096b42f92d4ef.png');
+    const ja = getOgImageIdentity({ filePath, slug: 'my-post', locale: 'ja' });
+    const en = getOgImageIdentity({ filePath, slug: 'my-post', locale: 'en' });
+    expect(ja.fileName).toMatch(/^my-post\.ja\.[0-9a-f]{16}\.png$/);
+    expect(en.fileName).toBe(ja.fileName.replace('.ja.', '.en.'));
   });
 
-  // ja と en は同じ slug を共有するため、locale がないとR2上でどちらの言語版か判別できない
-  it('slugが同じでもlocaleが違えば別のファイル名になる', () => {
-    const hash = 'c2f096b42f92d4ef';
+  it('R2のキーとURLのパスを返し、URLのパスはslugの記号を符号化する', () => {
+    const dir = createTempDir('og-hash-');
+    const filePath = join(dir, 'post.md');
+    writeFileSync(filePath, markdown);
 
-    expect(buildOgImageFileName('my-post', 'ja', hash)).not.toBe(buildOgImageFileName('my-post', 'en', hash));
+    const identity = getOgImageIdentity({ filePath, slug: 'a #?%', locale: 'ja' });
+    expect(identity.objectKey).toBe(`og/${identity.fileName}`);
+    expect(identity.urlPath).toBe(`og/${encodeURIComponent(identity.fileName)}`);
+    expect(identity.urlPath.startsWith('og/a%20%23%3F%25.ja.')).toBe(true);
+  });
+
+  it.each(['a/b', 'a\\b', '..', 'og'])('キーに使えないslug "%s" は失敗する', (slug) => {
+    const dir = createTempDir('og-hash-');
+    const filePath = join(dir, 'post.md');
+    writeFileSync(filePath, markdown);
+
+    expect(() => getOgImageIdentity({ filePath, slug, locale: 'ja' })).toThrow(OgImageSlugError);
   });
 });

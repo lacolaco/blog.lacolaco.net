@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import type { PostIdentity } from '../post/identity';
+
+/** OG画像のR2キー接頭辞。記事slugがこれと衝突すると名前空間が重なる */
+export const OG_OUTPUT_DIR_NAME = 'og';
 
 /**
  * OG画像の描画結果を左右する実装ファイル。
@@ -149,31 +153,35 @@ export function computeRendererFingerprint(rootDir: string = process.cwd()): str
   return hash.digest('hex').slice(0, HASH_LENGTH);
 }
 
-/**
- * 記事markdownの全文とレンダラ実装の指紋からhashを算出する。
- *
- * ビルド時 (og:image のURL組み立て) とCI (画像生成) が同じ値を導出しなければ、
- * og:image が存在しないR2オブジェクトを指して全記事のOG画像が404になる。
- * 入力の取り違えを防ぐため、呼び出し側は原則 computeOgImageHashFromFile を使い、
- * 「同じファイルの全文」以外を渡せないようにする。
- *
- * 全文を入力にする副作用として、last_edited_time だけが変わる編集 (タグ変更等) でも
- * hashが変わり再生成が走る。描画結果は同じだが害はなく、古いオブジェクトはR2に残る。
- */
-export function computeOgImageHash(markdown: string, rendererFingerprint: string): string {
-  return createHash('sha256').update(`${rendererFingerprint}\0${markdown}`).digest('hex').slice(0, HASH_LENGTH);
-}
-
-/** 記事markdownファイルを読んでhashを算出する。ビルド時とCIの双方がこの関数を使う */
-export function computeOgImageHashFromFile(filePath: string, rootDir: string = process.cwd()): string {
-  return computeOgImageHash(readFileSync(filePath, 'utf8'), computeRendererFingerprint(rootDir));
-}
+/** slug がOG画像のR2キーに使えないことを表す。記事の不備として扱うかは呼び出し側が決める */
+export class OgImageSlugError extends Error {}
 
 /**
- * R2上のオブジェクト名。hashを含むためイミュータブルに扱える。
- * ja と en は同じ slug を共有する (i18n pair として正常) ため、localeを名前に含めて
- * R2上でどちらの言語版かを判別できるようにする。
+ * ビルドとCIが同じ値を導出しなければ og:image が存在しないR2オブジェクトを指すため、名前はこの関数だけで導出する。
+ * いまはCIだけが呼ぶ。記事ページが事前生成の画像を参照するときも、この関数で名前を得る。
+ * objectKey はR2のキーそのもの、urlPath はそれをURLに使える形にしたもの。配信URLは IMAGE_CDN_BASE_URL に urlPath を連ねて作る。
  */
-export function buildOgImageFileName(slug: string, locale: string, hash: string): string {
-  return `${slug}.${locale}.${hash}.png`;
+export function getOgImageIdentity(
+  { filePath, slug, locale }: PostIdentity & { filePath: string },
+  rootDir: string = process.cwd(),
+): { fileName: string; objectKey: string; urlPath: string } {
+  if (slug.includes('/') || slug.includes('\\') || slug.includes('..')) {
+    throw new OgImageSlugError(`slug "${slug}" はファイル名に使えない`);
+  }
+  if (slug === OG_OUTPUT_DIR_NAME) {
+    throw new OgImageSlugError(`slug "${slug}" はOG画像のR2キー接頭辞と衝突する`);
+  }
+  // タイトルだけの編集も検知できるよう、frontmatter を含むファイル全体を読む。
+  const bytes = readFileSync(filePath);
+  const hash = createHash('sha256')
+    .update(`${computeRendererFingerprint(rootDir)}\0`)
+    .update(bytes)
+    .digest('hex')
+    .slice(0, HASH_LENGTH);
+  const fileName = `${slug}.${locale}.${hash}.png`;
+  return {
+    fileName,
+    objectKey: `${OG_OUTPUT_DIR_NAME}/${fileName}`,
+    urlPath: `${OG_OUTPUT_DIR_NAME}/${encodeURIComponent(fileName)}`,
+  };
 }

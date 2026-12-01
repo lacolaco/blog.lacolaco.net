@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { OUTPUT_DIR, STAGING_DIR, prepareStaging } from './paths.ts';
-import { OG_OUTPUT_DIR_NAME } from './discover.ts';
+import { OG_OUTPUT_DIR_NAME } from '../../src/libs/og-image/hash.ts';
 
 /** テストの実行位置に依存しないよう、このファイルからリポジトリルートを求める */
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
