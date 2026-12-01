@@ -95,19 +95,19 @@ R2上のキーは `og/<slug>.<locale>.<hash>.png`、配信URLは `https://images
 `src/libs/og-image/hash.ts` (PR #1962 でマージ済み)。
 
 ```
-hash = sha256(rendererFingerprint + "\0" + markdown全文).slice(0, 16)
+hash = sha256(rendererFingerprint + "\0" + 記事ファイルのバイト列).slice(0, 16)
 ```
 
 ### 入力
 
 | 入力 | 内容 |
 |------|------|
-| markdown全文 | frontmatter を含む記事ファイルの全内容 |
+| 記事ファイルのバイト列 | frontmatterを含む記事ファイルの全内容 |
 | rendererFingerprint | 描画結果を左右する実装と依存から算出した指紋 |
 
 markdown全文を入力にするのは、frontmatter に title があり、本文だけでは題名の変更を検知できないためである。副作用として `last_edited_time` だけが変わる編集 (タグ変更等) でもhashが変わり再生成が走るが、描画結果は同じで害はない。
 
-ビルド時とCIが同じ値を導出しなければ `og:image` が存在しないオブジェクトを指すため、入力の取り違えを防ぐ `computeOgImageHashFromFile(filePath)` を唯一の入口とする。
+ビルド時とCIが同じ値を導出しなければ`og:image`が存在しないオブジェクトを指す。そのため、名前は`getOgImageIdentity`だけで導出する。この関数は記事のパス、slug、localeを受け取り、ファイル名、R2のキー、URLのパスを返す。slugがキーに使えなければ失敗する。いまはCIだけが呼び、記事ページの参照を事前生成の画像へ切り替えるときに記事ページも呼ぶ。配信URLは、`IMAGE_CDN_BASE_URL`にURLのパスを連ねて作る。
 
 ### rendererFingerprint
 
@@ -193,7 +193,7 @@ porcelain 形式は状態フィールドを持ち、リネームを `old -> new`
 
 | モジュール | 責務 |
 |-----------|------|
-| `discover.ts` | 記事ファイルの列挙、frontmatterからの対象抽出、公開判定、hashの算出 |
+| `discover.ts` | 記事ファイルの列挙、frontmatterからの対象抽出、公開判定。名前は`getOgImageIdentity`から得る |
 | `fonts.ts` | フォントの一括取得。以降はローカルで解決する |
 | `render.ts` | satori + resvg による描画 |
 | `write.ts` | 描いた画像の書き出しと、書けた数の計上 |
@@ -235,7 +235,7 @@ Google Fonts CSS2 API はサブセットを `text` パラメータで決める�
 
 | ファイル | 変更内容 |
 |---------|---------|
-| `src/layouts/PostDetailPage.astro:47` | `image` propを記事から算出したhashを含むCDN URLにする |
+| `src/layouts/PostDetailPage.astro:47` | `image` propを、`getOgImageIdentity`のURLのパスから作るCDN URLにする |
 | `src/components/BaseHead.astro:69-78` | `og:image` のホストを `location.origin` に置換するスクリプトを削除する。CDN URLになるため置換すると壊れる |
 | `src/pages/og/[slug].png.ts` | 削除する |
 | `src/libs/og-image/generate.ts` | SSRルート削除に伴い整理する。avatarの `?inline` 読み込みは生成スクリプト側に移る |

@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { buildOgImageFileName, computeOgImageHashFromFile } from '../../src/libs/og-image/hash.ts';
+import { getOgImageIdentity, OgImageSlugError } from '../../src/libs/og-image/hash.ts';
 
 import {
   NotAPostError,
@@ -14,9 +14,6 @@ import {
 
 export const CONTENT_DIR = 'content';
 
-/** OG画像のR2キー接頭辞。記事slugがこれと衝突すると名前空間が重なる */
-export const OG_OUTPUT_DIR_NAME = 'og';
-
 export interface OgImageTarget {
   filePath: string;
   slug: string;
@@ -29,20 +26,20 @@ export interface OgImageTarget {
 
 function buildTarget(filePath: string, rootDir: string, post: PostRecord): OgImageTarget {
   const { slug, locale, title, createdTime } = post;
-  if (slug.includes('/') || slug.includes('\\') || slug.includes('..')) {
-    throw new PostValidationError(`${filePath} の slug "${slug}" はファイル名に使えない`);
+  let fileName: string;
+  try {
+    ({ fileName } = getOgImageIdentity({ filePath, slug, locale }, rootDir));
+  } catch (error) {
+    if (error instanceof OgImageSlugError) throw new PostValidationError(`${filePath} の ${error.message}`);
+    throw error;
   }
-  if (slug === OG_OUTPUT_DIR_NAME) {
-    throw new PostValidationError(`${filePath} の slug "${slug}" はOG画像のR2キー接頭辞と衝突する`);
-  }
-  const hash = computeOgImageHashFromFile(filePath, rootDir);
   return {
     filePath,
     slug,
     locale,
     title,
     publishedDate: createdTime,
-    fileName: buildOgImageFileName(slug, locale, hash),
+    fileName,
   };
 }
 

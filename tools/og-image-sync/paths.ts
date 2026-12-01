@@ -1,6 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { OG_OUTPUT_DIR_NAME } from './discover.ts';
+import { OG_OUTPUT_DIR_NAME } from '../../src/libs/og-image/hash.ts';
 
 /**
  * R2へ送るためだけの置き場。git 管理下には置かない。
