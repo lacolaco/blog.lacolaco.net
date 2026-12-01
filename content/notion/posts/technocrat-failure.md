@@ -3,15 +3,15 @@ title: 'テクノクラート的政治の失敗 ―『実力も運のうち　�
 slug: 'technocrat-failure'
 icon: ''
 created_time: '2025-07-19T04:09:00.000Z'
-last_edited_time: '2026-03-28T16:53:00.000Z'
+last_edited_time: '2026-11-03T02:31:00.000Z'
 tags:
   - '雑記'
 published: true
 locale: 'ja'
-category: 'Diary'
 channels:
   - 'Books'
-notion_url: 'https://www.notion.so/2353521b014a80368960d57494b84243'
+  - 'Thought'
+notion_url: 'https://app.notion.com/p/2353521b014a80368960d57494b84243'
 features:
   katex: false
   mermaid: false

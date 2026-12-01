@@ -3,15 +3,15 @@ title: '信頼されることと信頼に値すること ―『信頼と不信�
 slug: 'trust-and-trustworthy'
 icon: ''
 created_time: '2025-07-15T15:25:00.000Z'
-last_edited_time: '2026-03-28T16:53:00.000Z'
+last_edited_time: '2026-11-03T02:32:00.000Z'
 tags:
   - '哲学'
 published: true
 locale: 'ja'
-category: 'Diary'
 channels:
   - 'Books'
-notion_url: 'https://www.notion.so/2303521b014a8086af98d4b2b9cf0763'
+  - 'Thought'
+notion_url: 'https://app.notion.com/p/2303521b014a8086af98d4b2b9cf0763'
 features:
   katex: false
   mermaid: false
