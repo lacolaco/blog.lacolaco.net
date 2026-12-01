@@ -4,6 +4,12 @@
   "postUpdateOptions": ["pnpmDedupe"],
   "minimumReleaseAge": "5 days",
   "prConcurrentLimit": 3,
+  "lockFileMaintenance": {
+    "description": "lockfile の再生成には公開日が無く Renovate の minimumReleaseAge では PR が保留され続けるため外す。公開から 5 日の基準は pnpm-workspace.yaml の minimumReleaseAge で pnpm が適用する",
+    "enabled": true,
+    "schedule": ["before 4am on monday"],
+    "minimumReleaseAge": null
+  },
   "packageRules": [
     {
       "groupName": "@astrojs packages",
