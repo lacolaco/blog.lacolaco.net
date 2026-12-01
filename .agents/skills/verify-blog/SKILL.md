@@ -50,7 +50,7 @@ $S doctor $R
 
 ## 操作
 
-ブラウザの操作は`$S browser $R <tool> <必須引数...> [--任意引数 値]`で行う。toolは`chrome-devtools --help`の一覧と同じ (例: `navigate_page`、`take_snapshot`、`click`、`fill`、`type_text`、`press_key`、`evaluate_script`、`list_network_requests`、`take_screenshot`、`emulate`)。必須引数は位置で渡し、任意引数はフラグで渡す。`--filePath`は絶対パスで渡す (CLIは`/tmp`で動くので、相対パスは`/tmp`からになる)。
+ブラウザの操作は`$S browser $R <tool> <必須引数...> [--任意引数 値]`で行う。toolは`chrome-devtools --help`の一覧と同じ (例: `navigate_page`、`take_snapshot`、`click`、`fill`、`type_text`、`press_key`、`evaluate_script`、`list_network_requests`、`take_screenshot`、`emulate`)。必須引数は位置で渡し、任意引数はフラグで渡す。`--filePath`は`$R/evidence/`の下の絶対パスで渡す。
 
 ```bash
 source "$R/state/env"                                # SITE_URL と WORKER_URL を読み込む
