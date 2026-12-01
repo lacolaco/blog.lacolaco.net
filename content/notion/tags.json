@@ -366,6 +366,12 @@
     "description": null
   },
   {
+    "id": "674407e1-972a-4cdb-98c5-e96e3f9bddae",
+    "name": "Oxfmt",
+    "color": "orange",
+    "description": null
+  },
+  {
     "id": "a82cfa10-a07a-4822-aced-ec1cb17341d2",
     "name": "Rust",
     "color": "blue",
