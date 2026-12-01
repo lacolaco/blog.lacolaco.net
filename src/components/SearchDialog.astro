@@ -56,7 +56,8 @@ const endpoint = apiBase ? new URL('/api/search', apiBase).href : '/api/search';
 
 <script>
   import { renderHighlighted } from '../libs/search/highlight';
-  import { createLatestSearch, type SearchHit } from '../libs/search/latest-search';
+  import { createLatestSearch } from '../libs/search/latest-search';
+  import type { SearchHit } from '../libs/search/document';
   import { createBackdropDismiss, isOutsideRect } from '../libs/search/backdrop-dismiss';
   import { buildSearchUrl, localeOf } from '../libs/search/request';
   import { getRelativePostUrl } from '../libs/post/identity';

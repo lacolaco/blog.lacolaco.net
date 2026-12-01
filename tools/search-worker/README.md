@@ -9,7 +9,7 @@
 | `search.ts`              | 索引の入れ替えと検索の SQL。Cloudflare にも Node にも依存しない純粋な関数。Worker と品質テストが同じコードを使う |
 | `log.ts`                 | 検索イベントのログ行を作る。`id` は検索ごとの乱数で、BigQuery のビューが重複を除く鍵に使う                       |
 | `http.ts`                | CORS、管理用トークンの照合、入力の検証                                                                           |
-| `plain.ts`               | markdown を検索用の平文にする。ビルド (`src/pages/search-docs.json.ts`) と品質テストが同じ関数を使う             |
+| `plain.ts`               | markdown を検索用の平文にする。本番の索引と品質テストが`src/libs/search/index-doc.ts`を通して同じ関数を使う      |
 | `worker/index.ts`        | Worker の入口と Durable Object。`worker/tsconfig.json` は Workers の型で検査する                                 |
 | `wrangler.jsonc`         | Worker の設定。本番 (トップレベル) と Preview (`previews` ブロック)                                              |
 | `push-index.ts`          | CI が記事データを管理用エンドポイントへ送る                                                                      |
@@ -25,7 +25,7 @@ GET /api/search?q=<語>&locale=ja|en
 
 上位 20 件の `{ slug, title, date, channels, snippet, highlights }` を関連度順に返す。
 
-- `date` は `yyyy-MM-dd` (Asia/Tokyo)、`channels` は一覧 (`List.astro`) と同じ並び順。どちらも `src/pages/search-docs.json.ts` が一覧と同じ取得元から作る。
+- `date`は`yyyy-MM-dd` (Asia/Tokyo)、`channels`は一覧 (`List.astro`) と同じ並び順。ビルドと品質テストは`src/libs/search/index-doc.ts`の同じ関数で記事を索引データに変換する。
 - `q` は空白区切りの AND 検索。3 文字以上の語は FTS5 の trigram で引き、3 文字未満の語は本文への LIKE で絞る。大文字小文字は trigram の既定 (`case_sensitive 0`) に任せる。全角と半角などの表記ゆれは、索引と検索語の両方に NFKC 正規化を掛けて吸収する。
 - `snippet` は一致箇所の周辺を切り出した平文 (HTML ではない。改行を含まない)。`highlights` は `snippet` の中の一致範囲で、`[start, end)` の UTF-16 の位置 (JS の `slice` と同じ数え方) の組の配列である。昇順で、互いに重ならない。本文に一致が無い (題名だけの一致の) 結果は `highlights` が空で、`snippet` は本文の先頭になる。
   - 変更前は `snippet` だけで (約 50 文字、一致箇所なし)、UI が本文を再走査して強調していた。`snippet` は平文のまま残し、`highlights` を足した。

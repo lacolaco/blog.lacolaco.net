@@ -22,31 +22,9 @@
 //   省略記号も snippet() の標準の扱い (抜粋が本文の途中から始まる/終わるときだけ付く) に従い、文の境目を探す処理は持たない。
 //   3文字未満の語は snippet() が使えないので、instr() と substr() で同じ長さを切り出し、省略記号の付け方を揃える。
 
-export type Locale = 'ja' | 'en';
-
-/** 索引に入れる記事 1 件。body は markdown を平文化したもの (plain.ts) */
-export type IndexDoc = {
-  slug: string;
-  locale: Locale;
-  title: string;
-  /** 一覧と同じ書式 (Asia/Tokyo の yyyy-MM-dd) */
-  date: string;
-  channels: string[];
-  body: string;
-};
-
-/** 抜粋 (snippet) の中の一致範囲。[start, end) の UTF-16 の位置で、昇順かつ互いに重ならない */
-export type Highlight = [start: number, end: number];
-
-export type SearchHit = {
-  slug: string;
-  title: string;
-  date: string;
-  channels: string[];
-  /** 平文 (HTML ではない)。改行を含まない */
-  snippet: string;
-  highlights: Highlight[];
-};
+import { POST_LOCALES } from '../../src/libs/post/locale.ts';
+import type { Locale } from '../../src/libs/post/locale.ts';
+import type { HighlightRange as Highlight, IndexDoc, SearchHit } from '../../src/libs/search/document.ts';
 
 /** SQL を実行して行の配列を返す関数。DO の storage.sql と node:sqlite の差をここで吸収する */
 export type SqlExec = (sql: string, ...binds: unknown[]) => Record<string, unknown>[];
@@ -70,7 +48,6 @@ const COLUMNS = { slug: 0, rawTitle: 1, date: 2, channels: 3, title: 4, body: 5 
 // bm25 の重みは列の順 (UNINDEXED 列を含む)。UNINDEXED 列は 0
 const BM25_WEIGHTS = `0, 0, 0, 0, ${W_TITLE}, ${W_BODY}`;
 
-const LOCALES: Locale[] = ['ja', 'en'];
 const table = (locale: Locale) => `fts_${locale}`;
 
 // 索引と検索の両側で同じ正規化 (NFKC) を掛ける。全角と半角、互換文字の表記ゆれを吸収する
@@ -87,7 +64,7 @@ const createTable = (locale: Locale) =>
 
 /** 表が無ければ作る。索引が空でも検索が空の結果を返せるようにする */
 export function ensureSchema(exec: SqlExec): void {
-  for (const l of LOCALES) exec(createTable(l));
+  for (const l of POST_LOCALES) exec(createTable(l));
 }
 
 /**
@@ -95,7 +72,7 @@ export function ensureSchema(exec: SqlExec): void {
  * 表ごと作り直すので、スキーマを変えた次のデプロイでもデータの移行が要らない。
  */
 export function replaceAll(exec: SqlExec, docs: IndexDoc[]): void {
-  for (const l of LOCALES) {
+  for (const l of POST_LOCALES) {
     exec(`DROP TABLE IF EXISTS ${table(l)}`);
     exec(createTable(l));
   }
@@ -110,7 +87,7 @@ export function replaceAll(exec: SqlExec, docs: IndexDoc[]): void {
       toIndexed(d.body),
     );
   }
-  for (const l of LOCALES) exec(`INSERT INTO ${table(l)}(${table(l)}) VALUES('optimize')`);
+  for (const l of POST_LOCALES) exec(`INSERT INTO ${table(l)}(${table(l)}) VALUES('optimize')`);
 }
 
 export function queryTerms(q: string): string[] {

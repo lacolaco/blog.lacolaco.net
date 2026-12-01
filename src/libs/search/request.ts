@@ -1,4 +1,4 @@
-export type Locale = 'ja' | 'en';
+import type { Locale } from '../post/locale';
 
 /** ページの lang 属性から検索の locale を選ぶ。en 以外は ja */
 export function localeOf(lang: string | undefined): Locale {

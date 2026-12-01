@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
-import { getChannels } from '../../src/libs/compat.ts';
 import { loadCorpus } from './corpus.ts';
 
 describe('loadCorpus', () => {
@@ -25,8 +24,8 @@ describe('loadCorpus', () => {
     const root = mkdtempSync(join(tmpdir(), 'search-corpus-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     for (const [name, slug, published, created] of [
-      ['notion/posts/source.md', 'public-ja', true, '2024-01-01'],
-      ['posts/sub/source.en.md', 'public-en', true, '2024-01-01'],
+      ['notion/posts/source.md', 'public-ja', true, '2024-01-01T15:00:00Z'],
+      ['posts/sub/source.en.md', 'public-en', true, '2024-01-01T14:59:59Z'],
       ['posts/draft.md', 'draft', false, '2024-01-01'],
       ['posts/scheduled.md', 'scheduled', true, '2999-01-01'],
       ['notion/posts/sub/ignored.md', 'ignored', true, '2024-01-01'],
@@ -35,27 +34,26 @@ describe('loadCorpus', () => {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(
         file,
-        `---\nslug: ${slug}\ntitle: Title\npublished: ${published}\ncreated_time: ${created}\n---\nBody\n`,
+        `---\nslug: ${slug}\ntitle: Title\npublished: ${published}\ncreated_time: ${created}\nchannels: [Angular, Code]\n---\n# Body\n`,
       );
     }
-    assert.deepEqual(
-      loadCorpus(root).map(({ slug, locale }) => [slug, locale]),
-      [
-        ['public-ja', 'ja'],
-        ['public-en', 'en'],
-      ],
-    );
-  });
-
-  it('channels は本番 (search-docs.json) と同じ getChannels の並び順になる', () => {
-    const corpus = loadCorpus();
-    const multi = corpus.filter((d) => d.channels.length > 1);
-    // 前提: 並べ替えが効果を持つ、複数のチャンネルを持つ記事がある
-    assert.ok(multi.length > 0);
-    for (const d of corpus) {
-      // getChannels は CollectionEntry を受けるが、使うのは data.channels だけ
-      const expected = getChannels({ data: { channels: d.channels } } as Parameters<typeof getChannels>[0]);
-      assert.deepEqual(d.channels, expected, `${d.slug}:${d.locale}`);
-    }
+    assert.deepEqual(loadCorpus(root), [
+      {
+        slug: 'public-ja',
+        locale: 'ja',
+        title: 'Title',
+        date: '2024-01-02',
+        channels: ['Code', 'Angular'],
+        body: 'Body',
+      },
+      {
+        slug: 'public-en',
+        locale: 'en',
+        title: 'Title',
+        date: '2024-01-01',
+        channels: ['Code', 'Angular'],
+        body: 'Body',
+      },
+    ]);
   });
 });

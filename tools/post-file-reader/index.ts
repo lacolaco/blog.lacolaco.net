@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, realpathSync, statSync, type Dirent } from '
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import type { Locale } from '../../src/libs/post/locale.ts';
 
 export type Frontmatter = Record<string, unknown>;
-export type Locale = 'ja' | 'en';
 
 export class PostValidationError extends Error {}
 export class NotAPostError extends PostValidationError {}

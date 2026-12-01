@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { corsHeaders, isBearerAuthorized, isIndexDocs, parseIndexDocs } from './http.ts';
+import { corsHeaders, isBearerAuthorized, parseIndexDocs } from './http.ts';
 
 describe('corsHeaders', () => {
   // 設定の実物から読み、プレビューのサービス (web-pr-<番号>) の URL を許可できていることを確かめる
@@ -57,23 +57,6 @@ describe('isBearerAuthorized', () => {
   it('サーバー側のトークンが未設定 (undefined) なら、"Bearer undefined" を送っても通さない', async () => {
     assert.equal(await isBearerAuthorized('Bearer undefined', undefined as unknown as string), false);
     assert.equal(await isBearerAuthorized(null, undefined as unknown as string), false);
-  });
-});
-
-describe('isIndexDocs', () => {
-  const doc = { slug: 'a', locale: 'ja', title: 't', date: '2026-01-01', channels: ['Angular'], body: 'b' };
-
-  it('記事の配列を受け付ける', () => {
-    assert.equal(isIndexDocs([doc]), true);
-    assert.equal(isIndexDocs([]), true);
-  });
-
-  it('形が違うものは受け付けない', () => {
-    assert.equal(isIndexDocs({}), false);
-    assert.equal(isIndexDocs([{ ...doc, locale: 'fr' }]), false);
-    assert.equal(isIndexDocs([{ ...doc, channels: [1] }]), false);
-    assert.equal(isIndexDocs([{ ...doc, body: undefined }]), false);
-    assert.equal(isIndexDocs([null]), false);
   });
 });
 

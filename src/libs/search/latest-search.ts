@@ -1,47 +1,8 @@
-import type { HighlightRange } from './highlight';
-
-/** 検索 API (tools/search-worker) の 1 件分の応答。`highlights` は `snippet` の中の一致範囲 */
-export type SearchHit = {
-  slug: string;
-  title: string;
-  date: string;
-  channels: string[];
-  snippet: string;
-  highlights: HighlightRange[];
-};
-
-/** 範囲が整数の組で、抜粋の内側にあり、昇順で重ならない。DOM を組む側が検査なしで slice できるようにする */
-const isHighlights = (x: unknown, length: number): x is HighlightRange[] => {
-  if (!Array.isArray(x)) return false;
-  let last = 0;
-  for (const r of x as unknown[]) {
-    if (!Array.isArray(r) || r.length !== 2) return false;
-    // 型は number と見なすが、実行時の検査は Number.isInteger が行う (number 以外では常に false)
-    const [start, end] = r as [number, number];
-    if (!Number.isInteger(start) || !Number.isInteger(end)) return false;
-    if (start < last || end <= start || end > length) return false;
-    last = end;
-  }
-  return true;
-};
+import { isSearchHits, type SearchHit } from './document';
 
 export type SearchOutcome = { status: 'ok'; hits: SearchHit[] } | { status: 'stale' } | { status: 'error' };
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
-
-const isHit = (x: unknown): x is SearchHit => {
-  if (typeof x !== 'object' || x === null) return false;
-  const r = x as Record<string, unknown>;
-  return (
-    typeof r.slug === 'string' &&
-    typeof r.title === 'string' &&
-    typeof r.date === 'string' &&
-    typeof r.snippet === 'string' &&
-    isHighlights(r.highlights, r.snippet.length) &&
-    Array.isArray(r.channels) &&
-    r.channels.every((c) => typeof c === 'string')
-  );
-};
 
 /**
  * 最新の要求だけを有効にする検索。新しい要求で古い要求を中断し、
@@ -63,7 +24,7 @@ export function createLatestSearch(fetcher: Fetcher = (url, init) => fetch(url, 
       const body: unknown = await res.json();
       // 応答を待つ間に次の要求が出ていたら、中断の成否によらず捨てる
       if (mine !== seq) return { status: 'stale' };
-      if (!Array.isArray(body) || !body.every(isHit)) return { status: 'error' };
+      if (!isSearchHits(body)) return { status: 'error' };
       return { status: 'ok', hits: body };
     } catch {
       return mine === seq && !ctrl.signal.aborted ? { status: 'error' } : { status: 'stale' };
