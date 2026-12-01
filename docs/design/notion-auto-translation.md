@@ -40,7 +40,7 @@ pnpm auto-translate    # ja markdown → en markdown
 |---|---|
 | `notion-sync` と分離した独立ツール `auto-translate` で実装 | 関心の分離: notion-sync は Notion API 専属、auto-translate は markdown 変換専属 |
 | 翻訳エンジン: Gemini API (`@google/genai` SDK) | 利用者指定 |
-| モデル: `gemini-3-flash-preview` | 利用者指定（preview だが最新世代品質を採用） |
+| モデル: `gemini-3.8-flash` | 利用者指定 |
 | 翻訳対象判定: filesystem 上の frontmatter のみ参照 | auto-translate ツールは Notion API に触れない（責務分離） |
 | 翻訳先: `<slug>.en.md`（既存規約） | `content.config.ts` の glob パターンが既に `**/*.en.md` で en collection を分離 |
 | API 障害時: exit 0 でログのみ | auto-translate は cron で 2hr ごと自動実行されるため、一時障害で全停止すると blast radius が大きい |
@@ -312,12 +312,12 @@ sha256(jaBody + jaTitle + PROMPT_VERSION + MODEL_ID)
 
 | 項目 | 値 |
 |---|---|
-| デフォルトモデル | `gemini-3-flash-preview` |
+| デフォルトモデル | `gemini-3.8-flash` |
 | env 上書き | `GEMINI_MODEL` |
 | API キー env | `GEMINI_API_KEY` |
 | SDK | `@google/genai`（runtime dep として `package.json` に追加） |
 
-preview モデルゆえ API 仕様変更・廃止リスクあり。env 上書きで stable (`gemini-2.5-flash`) に切り替えられる構造にしておく。
+`GEMINI_MODEL` で上書きするモデルは Gemini API v1 で提供されているものにする。
 
 ## エラーハンドリング
 
@@ -347,7 +347,7 @@ v1 では**逐次実行**（並列度 1）。理由:
 | 変数 | 必須/任意 | 用途 |
 |---|---|---|
 | `GEMINI_API_KEY` | 任意（未設定なら機能 skip） | Gemini API 認証 |
-| `GEMINI_MODEL` | 任意 | モデル ID 上書き（デフォルト `gemini-3-flash-preview`） |
+| `GEMINI_MODEL` | 任意 | モデル ID 上書き（デフォルト `gemini-3.8-flash`） |
 
 ### Secrets 設定
 
