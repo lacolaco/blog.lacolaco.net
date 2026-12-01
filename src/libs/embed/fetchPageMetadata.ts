@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+import type { APIContext } from 'astro';
 import { load, type CheerioAPI } from 'cheerio';
 import pRetry, { AbortError } from 'p-retry';
 
@@ -114,7 +116,7 @@ async function readHtmlHead(res: Response): Promise<string> {
 
 export const DEFAULT_CACHE_MAX_AGE = 60 * 60; // 1 hour
 
-export async function fetchPageMetadata(url: string): Promise<PageMetadata> {
+export async function fetchPageMetadata(url: string, logger: APIContext['logger']): Promise<PageMetadata> {
   const userAgent = getUserAgent(url);
 
   try {
@@ -158,7 +160,7 @@ export async function fetchPageMetadata(url: string): Promise<PageMetadata> {
         maxTimeout: 4000, // 4秒
         factor: 2, // 指数バックオフ係数 (1秒 → 2秒 → 4秒)
         onFailedAttempt: (error) => {
-          console.warn(`Attempt ${error.attemptNumber}/${error.retriesLeft + error.attemptNumber} failed: ${url}`);
+          logger.warn(`Attempt ${error.attemptNumber}/${error.retriesLeft + error.attemptNumber} failed: ${url}`);
         },
       },
     );
@@ -191,7 +193,8 @@ export async function fetchPageMetadata(url: string): Promise<PageMetadata> {
       cacheControl: response.headers.get('cache-control'),
     };
   } catch (error) {
-    console.error(`Failed to fetch ${url}:`, error);
+    // inspect は console.error と同じく、スタックトレースと cause を文字列にする
+    logger.error(`Failed to fetch ${url}: ${inspect(error)}`);
     return {
       title: url,
       description: '',

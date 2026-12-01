@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import type { APIContext } from 'astro';
 import { FirestoreClient, MetadataService } from '../../../libs/firestore';
 import { ClientId, LikesRepository, Slug } from '../../../libs/likes';
@@ -71,7 +72,7 @@ export async function GET(context: APIContext): Promise<Response> {
     const status = await repo.getLikeStatus(slug, clientId);
     return jsonResponse(status);
   } catch (error) {
-    console.error('[likes API] unexpected error:', error);
+    context.logger.error(`[likes API] unexpected error: ${inspect(error)}`);
     return jsonResponse({ error: 'Internal server error' }, 500);
   }
 }
@@ -108,7 +109,7 @@ export async function POST(context: APIContext): Promise<Response> {
     const status = await repo.toggleLike(slug, clientId);
     return jsonResponse(status);
   } catch (error) {
-    console.error('[likes API] unexpected error:', error);
+    context.logger.error(`[likes API] unexpected error: ${inspect(error)}`);
     return jsonResponse({ error: 'Internal server error' }, 500);
   }
 }

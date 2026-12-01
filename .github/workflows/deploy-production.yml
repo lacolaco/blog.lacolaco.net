@@ -79,7 +79,7 @@ jobs:
           terraform apply -auto-approve
 
       # --- Search API deploy (Cloudflare Workers) ---
-      # ルート blog.lacolaco.net/api/search* を含めてデプロイし、ビルドが出力した記事データで索引を全件入れ替える。
+      # ルート blog.lacolaco.net/api/search* を含めてデプロイする。
       # Cloud Run のデプロイより前に行い、新しいサイトが存在しない API を呼ばないようにする
 
       - name: Deploy search API
@@ -89,11 +89,6 @@ jobs:
           admin-token: ${{ secrets.SEARCH_ADMIN_TOKEN }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Push search index
-        env:
-          SEARCH_ADMIN_TOKEN: ${{ secrets.SEARCH_ADMIN_TOKEN }}
-        run: pnpm exec tsx tools/search-worker/push-index.ts https://blog.lacolaco.net
 
       # --- App deploy ---
 
@@ -109,3 +104,12 @@ jobs:
           # GCP_PROJECT_IDはCloud Runメタデータサーバーから取得するため不要
           env-vars: |
             FIRESTORE_DATABASE=likes-production
+
+      # --- Search index push ---
+      # 索引の投入の失敗で記事の公開を止めないよう、Cloud Run のデプロイの後に行う。失敗はこの実行の失敗として残る。
+      # 投入が終わるまで、新しい Worker は直前の索引で応答する。索引の表の定義を変えるデプロイは、その間の検索が失敗することがある
+
+      - name: Push search index
+        env:
+          SEARCH_ADMIN_TOKEN: ${{ secrets.SEARCH_ADMIN_TOKEN }}
+        run: pnpm exec tsx tools/search-worker/push-index.ts https://blog.lacolaco.net
