@@ -1,5 +1,5 @@
 // Worker の HTTP まわりの判定。Cloudflare に依存しない関数にして、Node のテストで検証する。
-import type { IndexDoc } from './search.ts';
+import { isIndexDocs, type IndexDoc } from '../../src/libs/search/document.ts';
 
 /** オリジンが許可パターンに一致するときだけ CORS のヘッダーを返す。パターン未設定 (同一オリジン) は何も許可しない */
 export function corsHeaders(origin: string | null, pattern: string | undefined): Record<string, string> {
@@ -20,25 +20,6 @@ export async function isBearerAuthorized(header: string | null, token: string | 
   let diff = 0;
   for (let i = 0; i < given.length; i++) diff |= given[i] ^ expected[i];
   return diff === 0;
-}
-
-export function isIndexDocs(x: unknown): x is IndexDoc[] {
-  return (
-    Array.isArray(x) &&
-    x.every((d: unknown) => {
-      if (typeof d !== 'object' || d === null) return false;
-      const r = d as Record<string, unknown>;
-      return (
-        typeof r.slug === 'string' &&
-        (r.locale === 'ja' || r.locale === 'en') &&
-        typeof r.title === 'string' &&
-        typeof r.date === 'string' &&
-        Array.isArray(r.channels) &&
-        r.channels.every((c) => typeof c === 'string') &&
-        typeof r.body === 'string'
-      );
-    })
-  );
 }
 
 /** 本文を JSON として読み、記事の配列ならそれを返す。壊れた JSON や形の違う本文は undefined (呼び出し側が 400 にする) */

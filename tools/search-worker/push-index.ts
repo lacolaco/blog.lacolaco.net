@@ -3,8 +3,8 @@
 // 管理用トークンは環境変数から読む (引数やログに出さない)。
 import { readFile } from 'node:fs/promises';
 import pRetry, { AbortError } from 'p-retry';
+import { SEARCH_INDEX_PATH } from '../../src/libs/search/document.ts';
 
-const DOCS_PATH = 'dist/client/search-docs.json';
 const ADMIN_PATH = '/api/search/admin/index';
 
 const [, , baseUrl] = process.argv;
@@ -14,9 +14,9 @@ if (!baseUrl || !token) {
   process.exit(2);
 }
 
-const body = await readFile(DOCS_PATH, 'utf-8');
+const body = await readFile(SEARCH_INDEX_PATH, 'utf-8');
 const count = (JSON.parse(body) as unknown[]).length;
-if (count === 0) throw new Error(`${DOCS_PATH} が空。ビルドの出力を確認すること`);
+if (count === 0) throw new Error(`${SEARCH_INDEX_PATH} が空。ビルドの出力を確認すること`);
 console.log(`${count} 件の記事を送る`);
 
 await pRetry(

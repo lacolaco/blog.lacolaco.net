@@ -13,7 +13,9 @@ import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { loadCorpus } from './corpus.ts';
 import { openMemoryDb } from './sqlite-exec.ts';
-import { replaceAll, search, type IndexDoc, type Locale } from './search.ts';
+import type { Locale } from '../../src/libs/post/locale.ts';
+import type { IndexDoc } from '../../src/libs/search/document.ts';
+import { replaceAll, search } from './search.ts';
 
 type Query = { id: string; q: string; locale: Locale; category: string };
 type Intended = { q: string; locale: Locale; ids: string[] };

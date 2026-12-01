@@ -1,17 +1,11 @@
 // サイト内検索の Worker。HTTP の窓口と Durable Object (SQLite ストレージ) を 1 つの Worker に持つ。
 // SQL と順位付けは search.ts にあり、品質テストと同じコードを実行する。
 import { DurableObject } from 'cloudflare:workers';
+import { isPostLocale, type Locale } from '../../../src/libs/post/locale.ts';
+import type { IndexDoc, SearchHit } from '../../../src/libs/search/document.ts';
 import { corsHeaders, isBearerAuthorized, parseIndexDocs } from '../http.ts';
 import { searchLogLine } from '../log.ts';
-import {
-  ensureSchema,
-  replaceAll,
-  search,
-  type IndexDoc,
-  type Locale,
-  type SearchHit,
-  type SqlExec,
-} from '../search.ts';
+import { ensureSchema, replaceAll, search, type SqlExec } from '../search.ts';
 
 interface Env {
   SEARCH: DurableObjectNamespace<SearchDO>;
@@ -89,8 +83,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   const q = url.searchParams.get('q') ?? '';
   const locale = url.searchParams.get('locale');
-  if (locale !== 'ja' && locale !== 'en')
-    return json({ error: 'locale must be ja or en' }, { status: 400, headers: cors });
+  if (!isPostLocale(locale)) return json({ error: 'locale must be ja or en' }, { status: 400, headers: cors });
   if (q.length > MAX_QUERY_LENGTH) return json({ error: 'q is too long' }, { status: 400, headers: cors });
 
   const hits = await stub.search(q, locale);

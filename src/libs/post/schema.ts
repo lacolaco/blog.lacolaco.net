@@ -1,7 +1,8 @@
 import { z } from 'astro/zod';
+import { POST_LOCALES, type Locale as PostLocale } from './locale';
 
-export const Locale = z.enum(['ja', 'en']);
-export type Locale = z.infer<typeof Locale>;
+export const Locale = z.enum(POST_LOCALES);
+export type Locale = PostLocale;
 
 export const Tag = z.object({
   id: z.string(),

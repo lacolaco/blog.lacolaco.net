@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type { CollectionEntry } from 'astro:content';
 
 // channels定義順をモックする
-vi.mock('./post/properties', () => ({
-  channels: [
+vi.mock('../../content/notion/channels.json', () => ({
+  default: [
     { id: 'code', name: 'Code', color: 'blue', description: null },
     { id: 'angular', name: 'Angular', color: 'red', description: null },
     { id: 'books', name: 'Books', color: 'brown', description: null },
