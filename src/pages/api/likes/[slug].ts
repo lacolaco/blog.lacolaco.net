@@ -1,4 +1,5 @@
 import { inspect } from 'node:util';
+import { isIP } from 'node:net';
 import type { APIContext } from 'astro';
 import { FirestoreClient, MetadataService } from '../../../libs/firestore';
 import { ClientId, LikesRepository, Slug } from '../../../libs/likes';
@@ -44,6 +45,20 @@ function isRateLimited(key: string, now: number): boolean {
   }
   rateLimitMap.set(key, now);
   return false;
+}
+
+/**
+ * レート制限の単位にする読者のアドレス。
+ * Cloudflare 経由ではソケットの相手が前段になるため、Cloudflare が上書きする CF-Connecting-IP を使う。
+ * run.app への直接アクセスではこのヘッダーを偽装でき制限を避けられるが、重複いいねは ClientId で防いでいるため受け入れる。
+ * X-Forwarded-For は先頭を読者が偽装できるため使わない。
+ */
+function rateLimitClient(context: APIContext): { address: string; source: 'cf-connecting-ip' | 'socket' } {
+  const cfConnectingIp = context.request.headers.get('cf-connecting-ip');
+  if (cfConnectingIp && isIP(cfConnectingIp)) {
+    return { address: cfConnectingIp, source: 'cf-connecting-ip' };
+  }
+  return { address: context.clientAddress, source: 'socket' };
 }
 
 function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
@@ -94,10 +109,9 @@ export async function POST(context: APIContext): Promise<Response> {
   }
   const clientId = clientIdResult.data;
 
-  // レート制限チェック
-  // Cloud Runに直接接続されるためclientAddressは実クライアントIP
-  // （CloudflareはR2/OG画像キャッシュのみ使用、APIはプロキシ経由ではない）
-  const rateLimitKey = `${context.clientAddress}:${slug}`;
+  const client = rateLimitClient(context);
+  context.logger.info(`[likes API] rate limit key source: ${client.source}`);
+  const rateLimitKey = `${client.address}:${slug}`;
   if (isRateLimited(rateLimitKey, Date.now())) {
     return jsonResponse({ error: 'Too many requests' }, 429, {
       'Retry-After': String(Math.ceil(RATE_LIMIT_WINDOW_MS / 1000)),

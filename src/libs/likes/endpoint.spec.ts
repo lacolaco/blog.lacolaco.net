@@ -55,6 +55,7 @@ describe('API /api/likes/[slug]', () => {
     mockGetLikeStatus.mockReset();
     mockToggleLike.mockReset();
     logger.error.mockClear();
+    logger.info.mockClear();
     // レート制限ウィンドウ(1秒)を超えて時間を進め、既存エントリをexpireさせる
     vi.advanceTimersByTime(1100);
     process.env.FIRESTORE_DATABASE = 'test-db';
@@ -215,6 +216,86 @@ describe('API /api/likes/[slug]', () => {
       vi.advanceTimersByTime(1100);
       const response3 = await POST(createContext('POST', slug, headers));
       expect(response3.status).toBe(200);
+    });
+
+    describe('レート制限の単位', () => {
+      const clientId = { 'x-client-id': 'aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee' };
+      // Cloudflare 経由では、ソケットの相手は読者ではなく前段のアドレスになる
+      const edgeAddress = '10.0.0.1';
+
+      beforeEach(() => {
+        mockToggleLike.mockResolvedValue({ count: 1, liked: true });
+      });
+
+      it.each([
+        ['IPv4', '203.0.113.1', '203.0.113.2'],
+        ['IPv6', '2001:db8::1', '2001:db8::2'],
+      ])('CF-Connecting-IP (%s) が異なる読者は、同じ前段を通っても互いに 429 にならない', async (_, ipA, ipB) => {
+        const slug = `unit-cf-distinct-${ipA}`.replace(/[^a-z0-9-]/g, '-');
+
+        const resA = await POST(createContext('POST', slug, { ...clientId, 'cf-connecting-ip': ipA }, edgeAddress));
+        const resB = await POST(createContext('POST', slug, { ...clientId, 'cf-connecting-ip': ipB }, edgeAddress));
+
+        expect(resA.status).toBe(200);
+        expect(resB.status).toBe(200);
+      });
+
+      it.each([
+        ['IPv4', '203.0.113.1'],
+        ['IPv6', '2001:db8::1'],
+      ])('CF-Connecting-IP (%s) が同じ読者の 1 秒以内の 2 回目は、前段が異なっても 429 になる', async (_, ip) => {
+        const slug = `unit-cf-same-${ip}`.replace(/[^a-z0-9-]/g, '-');
+
+        const res1 = await POST(createContext('POST', slug, { ...clientId, 'cf-connecting-ip': ip }, '10.0.0.1'));
+        const res2 = await POST(createContext('POST', slug, { ...clientId, 'cf-connecting-ip': ip }, '10.0.0.2'));
+
+        expect(res1.status).toBe(200);
+        expect(res2.status).toBe(429);
+      });
+
+      it.each([
+        ['無い', 'absent', undefined],
+        ['空文字の', 'empty', ''],
+        ['IP でない', 'invalid', 'not-an-ip'],
+      ])('CF-Connecting-IP が%sときは、ソケットの相手を単位にする', async (_, key, cfIp) => {
+        const slug = `unit-socket-${key}`;
+        const headers = cfIp === undefined ? clientId : { ...clientId, 'cf-connecting-ip': cfIp };
+
+        const resA = await POST(createContext('POST', slug, headers, '198.51.100.1'));
+        const resB = await POST(createContext('POST', slug, headers, '198.51.100.2'));
+        const resA2 = await POST(createContext('POST', slug, headers, '198.51.100.1'));
+
+        expect(resA.status).toBe(200);
+        expect(resB.status).toBe(200);
+        expect(resA2.status).toBe(429);
+      });
+
+      it('X-Forwarded-For だけを変えても、制限は避けられない', async () => {
+        const slug = 'unit-xff-spoof';
+
+        const res1 = await POST(
+          createContext('POST', slug, { ...clientId, 'x-forwarded-for': '192.0.2.1' }, '198.51.100.1'),
+        );
+        const res2 = await POST(
+          createContext('POST', slug, { ...clientId, 'x-forwarded-for': '192.0.2.2' }, '198.51.100.1'),
+        );
+
+        expect(res1.status).toBe(200);
+        expect(res2.status).toBe(429);
+      });
+
+      it.each([
+        ['cf-connecting-ip', { 'cf-connecting-ip': '203.0.113.9' }],
+        ['socket', {}],
+      ])('使った単位の出どころ (%s) をログに出し、IP は出さない', async (source, extra) => {
+        await POST(createContext('POST', `unit-log-${source}`, { ...clientId, ...extra }, '198.51.100.9'));
+
+        expect(logger.info).toHaveBeenCalledTimes(1);
+        const message = logger.info.mock.calls[0][0];
+        expect(message).toContain(`rate limit key source: ${source}`);
+        expect(message).not.toContain('203.0.113.9');
+        expect(message).not.toContain('198.51.100.9');
+      });
     });
 
     // LRU eviction: 1000エントリ到達時に最古エントリが削除される
