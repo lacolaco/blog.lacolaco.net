@@ -119,7 +119,7 @@ markdown全文を入力にするのは、frontmatter に title があり、本�
 
 手動のバージョン番号では更新漏れを検知できない。R2オブジェクトはイミュータブルなため、hashが変わらなければ古い描画が永久に配信され続ける。
 
-依存バージョンの出所は `pnpm-lock.yaml` の `importers['.']` とする。`package.json` の宣言は caret レンジを含みlockfileだけの更新を取りこぼす。node_modules の実バージョンはインストール状態に左右される。
+依存バージョンの出所は`pnpm-lock.yaml`の`importers['.']`とする。pnpm 12のlockfileは複数のYAML documentからなり、先頭はpnpm自身を固定するboot documentなので、最後のdocument (プロジェクトの依存グラフ) だけを読む。`package.json`の宣言はcaretレンジを含みlockfileだけの更新を取りこぼす。node_modulesの実バージョンはインストール状態に左右される。
 
 snapshotを入力に含めるのは、satori のレイアウトを `yoga-layout` / `@shuding/opentype.js` / `linebreak` が担っており、satori 自身のバージョンが動かないまま描画が変わりうるためである。捕捉できるのは1階層下までで推移的閉包ではない。lockfile全体をハッシュすれば取りこぼしはなくなるが、無関係な依存更新のたびに全記事が再生成されるため採らない。
 
