@@ -172,9 +172,9 @@ cleanup() {
   local groups=()
   ours "$SITE_PGID" "$SITE_PORT" && groups+=("$SITE_PGID")
   ours "$WORKER_PGID" "$WORKER_PORT" && groups+=("$WORKER_PGID")
-  for g in "${groups[@]}"; do kill -TERM -- "-$g" 2>/dev/null || true; done
+  for g in ${groups[@]+"${groups[@]}"}; do kill -TERM -- "-$g" 2>/dev/null || true; done
   sleep 2
-  for g in "${groups[@]}"; do kill -KILL -- "-$g" 2>/dev/null || true; done
+  for g in ${groups[@]+"${groups[@]}"}; do kill -KILL -- "-$g" 2>/dev/null || true; done
   rm -rf "$RUN_DIR/state"
   echo "stopped; evidence kept at $RUN_DIR/evidence"
   ls -la "$RUN_DIR/evidence"
