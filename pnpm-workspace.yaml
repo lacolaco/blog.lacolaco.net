@@ -1,4 +1,3 @@
-# pnpm の設定はここに置く。.npmrc は認証・registry の設定にのみ使う。
 shamefullyHoist: true
 
 overrides:
