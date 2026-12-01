@@ -151,3 +151,4 @@ describe('sweep-preview-services.sh', () => {
     assert.ok(calls.some((c) => c.startsWith('gcloud run services list') && c.includes('labels.purpose=preview')));
   });
 });
+
