@@ -1,5 +1,5 @@
 ---
-title: 'Angular: Implementing summaryResource to Signal-ize Built-in AI'
+title: 'Angular: Implementing summaryResource to Turn Built-in AI into Signals'
 slug: 'angular-builtin-summarizer-resource'
 icon: ''
 created_time: '2026-04-27T07:49:00.000Z'
@@ -20,24 +20,24 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: 'cb9e57c00d9583987d0596301a2d6584ff0f557c4f9678e986bf782ed422ff82'
+auto_translated_from: 'd8357594acc038bafff98dfa01f3f4daee6820cd1b9c1923f7c043f34513e30a'
 ---
 
-I previously posted an article about enabling blog post summarization using the Summarizer API, which is a built-in AI feature in Chrome.
+I previously wrote a post about enabling blog post summaries using the Summarizer API, which is part of Chrome's built-in AI features.
 
 https://developer.chrome.com/docs/ai/summarizer-api?hl=ja
 
 https://blog.lacolaco.net/posts/implement-article-summary-feature
 
-This time, I tried an implementation that wraps the asynchronous processing of this Summarizer API with Angular's Resource API for use within an Angular application. Let's try calling the Summarizer API reactively in a way that links with the application state managed by Signals.
+This time, I tried wrapping the asynchronous processing with Angular's Resource API to use the Summarizer API within an Angular application. Let's see how we can call the Summarizer API reactively in sync with application state managed by Signals.
 
-You can see a working sample on StackBlitz. Note that since only Chrome currently supports the Summarizer API, it will not work in browsers other than Chrome.
+You can check out a working sample on StackBlitz. Note that since only Chrome supports the Summarizer API, it won't work in other browsers.
 
 https://stackblitz.com/github/lacolaco/angular-built-in-ai?ctl=1&embed=1&file=src%2Fapp%2Fapp.ts
 
 ## Prototype: `summaryResource`
 
-First, I'll introduce the interface of the final version, `summaryResource`. In the following `App` component, the `summaryResource` function is called with the `input` string signal bound to a textarea as an argument. The returned `SummaryResource` provides the Summarizer API status as a `summary.summarizerAvailability()` status signal and the summarized result of the `input` content as a `summary.value()` string signal.
+First, let me introduce the final interface of `summaryResource`. In the following `App` component, the `summaryResource` function is called with the `input` string signal bound to a textarea as its argument. The returned `SummaryResource` exposes the Summarizer API's state via the `summary.summarizerAvailability()` status signal, and the summarized result of the `input` content via the `summary.value()` string signal.
 
 ```typescript
 import { Component, signal } from '@angular/core';
@@ -110,13 +110,13 @@ export class App {
 }
 ```
 
-It hides the internal asynchronous processing with a mental model similar to Angular's built-in `httpResource`, and is able to represent the result of asynchronous processing for dynamic values using the Resource type.
+Much like the mental model of Angular's built-in `httpResource`, it hides internal asynchronous processing and represents the result of async operations on dynamic values as a Resource type.
 
-From here, I will explain how this `summaryResource` is constructed.
+From here, I'll walk through how this `summaryResource` was built.
 
 ## Summarizer API
 
-I've already introduced this in the aforementioned article, and since I'd like you to refer to the official documentation for the latest information, I won't go too deep into the details of the Summarizer API itself. First, we create a function to call the Summarizer API directly from the application. In the following code, I wrote a function that wraps the detection of whether the `Summarizer` variable even exists in the execution environment and the calls to `Summarizer.availability` and `Summarizer.create`. This allows other parts of the application to remain unaware of the details of how to call the Summarizer API.
+I covered this briefly in the previous article, and for the latest information you should check the official docs, so I won't go too deep into the details of the Summarizer API itself here. First, we create a function to call the Summarizer API directly from the application. In the following code, I wrote a function that detects whether the `Summarizer` variable even exists in the runtime environment and wraps calls to `Summarizer.availability` and `Summarizer.create`. This keeps the rest of the application free from knowing the details of how to call the Summarizer API.
 
 ```typescript
 // ai/summarizer.ts
@@ -142,7 +142,7 @@ export async function createBuiltinAISummarizer(
 
 ## SummarizerFactory
 
-This isn't the essential part of this topic, but it's a necessary piece for handling environment differences to use the Built-in AI feature in practice. I've set it up to switch via DI so that it swaps to a Noop implementation that summarizes nothing in environments where the Summarizer API is unavailable. Of course, it also serves as a hook point that can be replaced with any Summarizer implementation during testing.
+While this isn't the core focus of this post, handling environment differences is necessary when using built-in AI features in practice. I set it up via DI so that it swaps in a Noop implementation that doesn't summarize anything in environments where the Summarizer API isn't available. Of course, it also serves as a hook point for swapping in an arbitrary Summarizer implementation during testing.
 
 ```typescript
 // summarizer-factory.ts
@@ -193,34 +193,34 @@ export class NoopSummarizerFactory extends SummarizerFactory {
 
 ## SummaryResource
 
-This is the body of the `summaryResource` function. It's a bit complex, so let's look at the parts one by one.
+This is the core of the `summaryResource` function. It's a bit complex, so let's look at the pieces one by one.
 
-First, regarding the `SummaryResource` type that serves as the function's return value. This adds two fields to the `Resource<T>` type provided by Angular. `summarizerAvailability` is, as the name suggests, a signal representing the availability status of the Summarizer instance itself. And the other, `initialize`, is a function to explicitly trigger the creation of the `Summarizer` instance.
+First, the `SummaryResource` type returned by the function. It adds two fields to the `Resource<T>` type provided by Angular. As the name suggests, `summarizerAvailability` is a signal representing the availability status of the Summarizer instance itself. The other, `initialize`, is a function to explicitly trigger the creation of the `Summarizer` instance.
 
 ```typescript
 /**
  * Resource returned by {@link summaryResource}.
- * Standard Resource<string> with Summarizer-specific properties added.
+ * Standard `Resource<string>` with Summarizer-specific properties added.
  */
 export interface SummaryResource extends Resource<string> {
-  /** Summarizer availability. Reflects the return value of Summarizer.availability(). */
+  /** Availability of the Summarizer. Reflects the return value of `Summarizer.availability()`. */
   readonly summarizerAvailability: Signal<Availability>;
 
   /**
-   * Creates a Summarizer and starts summarization. Idempotent.
-   * When `summarizerAvailability()` is `'downloadable'`, it must be called from a user-initiated action (e.g., a click).
+   * Creates the Summarizer and starts summarization. Idempotent.
+   * When `summarizerAvailability()` is `'downloadable'`, it must be called from a user interaction (such as a click).
    */
   initialize(): void;
 }
 ```
 
-Why is `initialize` necessary? It's because the AI model used internally by the Summarizer API is downloaded on-demand when needed, but the specification states that user activation is required to start that download. In other words, it cannot be started by events like page loading; it must be triggered by a user interaction event such as a button click.
+The reason `initialize` is needed is that the AI model used internally by the Summarizer API is downloaded on demand when required, but the specification requires a user action to initiate that download. In other words, it cannot be started by events like page load; it must be triggered by a user interaction event, such as a button click.
 
 [https://developer.chrome.com/docs/ai/get-started#user-activation](https://developer.chrome.com/docs/ai/get-started#user-activation)
 
 > If the device can support built-in AI APIs, but the model is not yet downloaded, the user must meaningfully interact with your page for your application to start a session with `create()`.
 
-Therefore, in `summaryResource`, I've added a conditional branch to automatically call `initialize` only when the result of calling `factory.availability` is `available` or `downloading`, as follows.
+Therefore, in `summaryResource`, we branch conditionally so that `initialize` is called automatically only when the result of calling `factory.availability` is `available` or `downloading`, as shown below.
 
 ```typescript
 export const summaryResource = (
@@ -266,9 +266,9 @@ export const summaryResource = (
 };
 ```
 
-Next, regarding the creation of the `Summarizer` instance. As shown below, in the `initialize` function, the `factory.create` function is called to create the Summarizer instance. This `factory.create` function's Promise will wait for the model download. In other words, by the time the Promise resolves, `summarizerAvailability` is `available`.
+Next, creating the `Summarizer` instance. As shown below, the `initialize` function calls `factory.create` to create a Summarizer instance. The Promise from this `factory.create` call waits for the model download. In other words, by the time the Promise resolves, `summarizerAvailability` is `available`.
 
-Also, in coordination with the destruction of the Resource, I am using `DestroyRef` to perform the instance destruction of the `Summarizer`. This prevents unintended memory leaks.
+In addition, tied to the Resource's destruction, `DestroyRef` is used to destroy the `Summarizer` instance. This prevents unintended memory leaks.
 
 ```typescript
 export const summaryResource = (
@@ -310,7 +310,7 @@ export const summaryResource = (
 };
 ```
 
-Finally, the implementation of the part that reactively summarizes the input text. In the following code, an `effect` is declared inside the `initialize` function. This `effect` subscribes to the `source` signal, and whenever `source` is updated, this function is re-executed. If the input text is not empty, it calls the `summarizer.summarize` function to generate a summary. Since this summarization process takes time, there is a possibility that the input text has been updated while it is summarizing. The key point is that I've implemented state management with an `activeSummarization` variable, as well as cancellation processing using an `AbortController` and the `onCleanUp` function, so that old summaries are not processed unnecessarily.
+Finally, the implementation of reactively summarizing the input text. In the following code, an `effect` is declared inside the `initialize` function. This `effect` subscribes to the `source` signal, and when `source` is updated, this function runs again. If the input text isn't empty, it calls `summarizer.summarize` to generate a summary. Because this summarization process takes time, the input text might be updated while summarization is still in progress. A key point here is managing state via the `activeSummarization` variable and implementing cancellation handling via `AbortController` and the `onCleanUp` function, ensuring that stale summaries aren't processed unnecessarily.
 
 ```typescript
 export const summaryResource = (
@@ -354,7 +354,7 @@ export const summaryResource = (
         state.set({ status: 'loading', value: '' });
         summarizePromise
           .then((result) => {
-            // Reflect only the latest Promise to avoid overwriting the new state with the results of an old summarize call.
+            // Only reflect the latest Promise to avoid overwriting the new state with older summarize results.
             if (activeSummarization === summarizePromise) {
               state.set({ status: 'resolved', value: result });
             }
@@ -379,14 +379,14 @@ export const summaryResource = (
 };
 ```
 
-By combining these, the `summaryResource` mentioned at the beginning is completed. If you want to read the entire source code, you can check it on StackBlitz or GitHub.
+Combining these pieces results in the `summaryResource` shown at the beginning. If you'd like to read the complete source code, you can find it on StackBlitz or GitHub.
 
 https://github.com/lacolaco/angular-built-in-ai/blob/main/src/app/summarized.resource.ts
 
 ## Summary
 
-- I prototyped `summaryResource` to reactively handle the Summarizer API, a Chrome Built-in AI, using Angular's Resource API and Signals.
-- `SummaryResource` extends `Resource<string>` and provides `summarizerAvailability`, which indicates the availability of the Summarizer, and `initialize()`, which is used to initialize from a user operation.
-- Since on-demand model downloading requires user activation, it is designed to either auto-initialize based on `availability` or have `initialize()` called explicitly from a button or similar.
-- In the implementation, I switched `SummarizerFactory` via DI to allow falling back to a Noop implementation in unsupported environments.
-- Input text summarization is subscribed to via `effect`, and by using an `AbortController` and a guard that only reflects the latest Promise, it follows input updates while avoiding unnecessary processing or conflicts.
+- I prototyped `summaryResource` to reactively handle Chrome's Built-in AI Summarizer API using Angular's Resource API and Signals.
+- `SummaryResource` extends `Resource<string>` and provides `summarizerAvailability`, which indicates whether the Summarizer is available, along with `initialize()` to initialize it from a user action.
+- Because on-demand model downloads require user activation, the design either automatically initializes based on `availability` or allows calling `initialize()` explicitly from a button or similar UI.
+- In the implementation, `SummarizerFactory` can be swapped via DI, allowing fallback to a Noop implementation in unsupported environments.
+- Input text summarization is subscribed to via `effect`, and using `AbortController` along with a guard that only reflects the latest Promise allows it to follow input updates while avoiding redundant processing and race conditions.

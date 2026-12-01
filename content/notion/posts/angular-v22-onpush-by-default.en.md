@@ -1,5 +1,6 @@
 ---
-title: 'Angular v22: Introducing ChangeDetectionStrategy.Eager and OnPush By Default'
+title: 'Angular v22: Introduction of ChangeDetectionStrategy.Eager and OnPush by
+  Default'
 slug: 'angular-v22-onpush-by-default'
 icon: ''
 created_time: '2026-04-22T14:43:00.000Z'
@@ -18,20 +19,20 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: '738cc3ce93679515b2daf1e69be8c6f9289e5c81c46464525ce881be05697edb'
+auto_translated_from: '30013667eb57c20219f409fcc31cf09c306107105e9977433c92a93c4f3de341'
 ---
 
-In Angular v21.2, `ChangeDetectionStrategy.Eager` was newly added as an option for a component's change detection strategy. That said, this has exactly the same behavior as the existing `ChangeDetectionStrategy.Default`; it's essentially just an alias.
+In Angular v21.2, `ChangeDetectionStrategy.Eager` was newly added as an option for a component's change detection strategy. That said, its behavior is completely identical to the existing `ChangeDetectionStrategy.Default`; it is merely an added alias.
 
 https://github.com/angular/angular/pull/66830
 
-As of v21, you can choose between `Eager` (= `Default`) and `OnPush` for the change detection strategy, but **in v22, `OnPush` will finally become the default**. A migration path for existing projects is also planned, so I'll explain that here.
+As of v21, you can choose between `Eager` (= `Default`) and `OnPush` for the change detection strategy, but **in v22,** `OnPush` **will finally become the default**. The migration path for existing projects is also taking shape, so I will explain it here.
 
 ## Default-to-Eager Migration
 
 https://github.com/angular/angular/commit/cb4cb77053a817fe800af6395783720761e29ada
 
-Through the `ng update` migration to Angular v22, components that have no strategy specified or are set to `Default` will be automatically rewritten to `Eager`. Because of this, applications in existing projects will continue to operate with the same change detection behavior as before, so no breaking changes should occur.
+Through the `ng update` migration to Angular v22, components with no strategy specified or with `Default` specified will be automatically rewritten to `Eager`. Because of this, existing projects will continue to run with the same change detection behavior as before, so no breaking changes will occur.
 
 ## OnPush By Default
 
@@ -39,11 +40,11 @@ https://github.com/angular/angular-cli/commit/6572a69443356ff0022e6ce162915125fe
 
 https://github.com/angular/angular/commit/eae8f7e30b9f8bebdcdb535bd86260199c34274b
 
-Starting from v22, the change detection strategy for components generated via `ng new` or `ng generate` will be `OnPush` by default. Of course, if you have explicitly set component generation options to `changeDetection: Eager` in your configuration files, that will be applied, but otherwise, new code will operate in `OnPush` mode without any extra effort.
+Starting in v22, the change detection strategy for components generated via `ng new` or `ng generate` will default to `OnPush`. Of course, if you explicitly set the component generation option to `changeDetection: Eager` in your configuration file, that will be applied; otherwise, new code will run in OnPush mode out of the box.
 
 ## Eager-to-OnPush Migration?
 
-For now, there doesn't seem to be any discussion about deprecating `Eager` mode. While `OnPush` has performance advantages, there is likely no need to rush the migration of existing code. When you do proceed with migration, it often goes smoothly if you first migrate the component's internal state to a `Signal`. The primary reason a component stops working after switching to `OnPush` is when class fields are being modified internally, but if those fields are `Signal` instances, the template will automatically subscribe to changes in the `Signal`.
+For now, there is no discussion about deprecating `Eager` mode. While `OnPush` has performance advantages, there is probably no need to rush into migrating existing code. When moving forward with migration, things tend to go more smoothly if you first migrate internal component state to signals. The primary reason a component stops working when switched to `OnPush` is when class fields are mutated internally; however, if the fields are `Signal`s, the template will automatically subscribe to changes in those `Signal`s.
 
 ```diff
 @Component({
@@ -68,19 +69,19 @@ loadUserData() {
 }
 ```
 
-The reason the Angular team wants to promote `OnPush` more than ever is that they want to encourage the "Zoneless-ification" of existing projects. To strip away the dependency on Zone.js, moving to `OnPush` is recommended. While not strictly required, if everything is running entirely on `OnPush`, you can guarantee that Zone.js is no longer needed. Conversely, if there are components running in `Eager` mode, the possibility of a dependency on Zone.js cannot be entirely ruled out.
+In the first place, the reason the Angular team wants to push `OnPush` more than ever is to encourage existing projects to go Zoneless. Moving to `OnPush` is recommended in order to peel away the dependency on Zone.js. While not strictly required, if an application runs entirely on `OnPush`, you can be certain that Zone.js is not needed. Conversely, as long as there are components running in `Eager` mode, you cannot rule out a potential dependency on Zone.js.
 
-The Angular MCP Server also provides a tool called `onpush_zoneless_migration` to assist with `OnPush` migration and going Zoneless using AI agents.
+The Angular MCP Server also provides a tool called `onpush_zoneless_migration` to assist AI agents with `OnPush` migration and going Zoneless.
 
 https://angular.dev/guide/zoneless
 
 https://angular.dev/ai/mcp
 
-Even though existing code will continue to work as is, I expect the future Angular ecosystem will evolve with the general assumption that "`OnPush` is the default." If you want to receive those benefits without exception, then the path toward `OnPush` and Zoneless migration will likely be an unavoidable one.
+Even though existing code will continue to work as-is, the Angular ecosystem moving forward will likely develop under the assumption that "of course `OnPush` is the default." If you want to reap all of those benefits, migrating to `OnPush` and going Zoneless is probably an unavoidable path.
 
 ## Summary
 
-- In Angular v22, `ChangeDetectionStrategy.Eager` is treated as the successor to `Default`.
-- For existing code, components set to `Default` or with no strategy specified will be automatically migrated to `Eager` via `ng update`, preserving their behavior.
-- Newly created components will use `OnPush` by default.
-- There is no need to migrate existing `Eager` components immediately, but the ecosystem will likely shift toward an `OnPush` prerequisite in the future.
+- In Angular v22, `ChangeDetectionStrategy.Eager` is treated as the successor to `Default`
+- For existing code, components with `Default` or no strategy specified are automatically migrated to `Eager` via `ng update`, preserving their behavior
+- Newly created components will default to `OnPush`
+- There is no immediate need to migrate existing `Eager` components, but the ecosystem will likely evolve with `OnPush` as the premise going forward

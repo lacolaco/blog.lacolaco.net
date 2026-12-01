@@ -1,5 +1,5 @@
 ---
-title: 'Angular: Error Boundary Explained'
+title: 'Angular: Error Boundaries Explained'
 slug: 'angular-error-boundary'
 icon: ''
 created_time: '2026-10-18T15:05:00.000Z'
@@ -16,18 +16,18 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: '4ff4e3a3b2bf27d570fd16ac921de630bd6304ed59e24c6f81d800d039054556'
+auto_translated_from: '6f2aeb1a23d357684a18e9b8d7818513915f08928dbec878b44433286090d025'
 ---
 
-In this article, I will explain the basics of the **Error Boundary** feature, introduced as a developer preview in Angular v22.2, through concrete use cases.
+Angular v22.2 introduced the **Error Boundary** feature in developer preview. In this article, I'll explain its basic usage through concrete use cases.
 
 https://blog.lacolaco.net/posts/angular-v22-2-update
 
-## What is an Error Boundary?
+## What Is an Error Boundary?
 
-An **Error Boundary** is a boundary that catches errors occurring within a certain scope and decides whether to propagate them outward or handle them on the spot. The most familiar example is probably the standard `try/catch` syntax for exception handling. Since the rendering of declarative UI components is executed at timings managed by the library, user code cannot catch exceptions that occur during rendering or updates. Therefore, it seems that a mechanism to designate a portion of the component tree as an error boundary becomes necessary.
+An **error boundary** is a boundary that catches errors occurring within a certain scope and decides whether to propagate them outward or handle them on the spot. The most familiar example is probably the standard `try/catch` exception-handling syntax. Because declarative UI components are rendered at timings managed by the library, user code cannot catch exceptions that occur during rendering or updates. This makes it necessary to have a mechanism to **designate parts of the component tree as error boundaries**.
 
-An error boundary in UI is a mechanism to keep the rest of the screen usable by replacing a part of the component tree with a **fallback UI** when rendering fails within that boundary. In React, for example, error boundaries are often used as a mechanism to detach part of the component tree from a broken UI and replace it with a fallback UI. In the following example, if an exception occurs during the rendering of `Chart`, only the inside of the boundary is replaced with an error message, while the `Navigation` outside the boundary remains as is.
+An error boundary in a UI is a mechanism to replace a part of the screen with a **fallback UI** when rendering fails inside the boundary, keeping the rest of the screen usable. In React, for example, error boundaries are commonly used to isolate parts of the component tree from broken UIs and replace them with fallback UIs. In the following example, if an exception occurs while rendering `Chart`, only the content inside the boundary is replaced with an error message, while `Navigation` outside the boundary remains intact.
 
 ```javascript
 import { ErrorBoundary } from 'react-error-boundary';
@@ -44,15 +44,15 @@ function App() {
 }
 ```
 
-Since it was previously impossible to create such error boundaries within a part of the component tree in Angular, one had no choice but to handle all errors using the global `ErrorHandler` API. This issue is addressed by the **built-in error boundaries** introduced in Angular v22.2.
+Because Angular previously lacked the ability to create error boundaries within parts of the component tree like this, you had no choice but to handle all errors using the global `ErrorHandler` API. This problem is solved by the **built-in error boundaries** introduced in Angular v22.2.
 
 https://angular.dev/guide/templates/error-boundaries
 
 ## Use Cases
 
-### Fallback Display for Rendering Errors
+### Displaying Fallbacks for Rendering Errors
 
-As a first example, let's take a look at a view like a dashboard where several widgets are lined up. If we wrap each widget with `@boundary`, the template looks like this. When an exception occurs during initialization or change detection within `@boundary`, the content of `@error` is displayed instead of that widget.
+As a first example, let's take a dashboard-like view where several widgets are arranged. Wrapping each widget in `@boundary` results in a template like this. When an exception occurs during initialization or change detection inside `@boundary`, the contents of `@error` are displayed instead of that widget.
 
 ```typescript
 // fallback/fallback.ts
@@ -89,21 +89,21 @@ import { RecentOrders } from './recent-orders';
 export class Fallback {}
 ```
 
-Even if the sales chart widget's API returns malformed data, only the sales chart will show an error, while the KPI and recent orders remain usable. Without an error boundary, the entire application would have crashed, resulting in a white screen. By isolating error-prone components that depend on dynamic data, we can improve the user experience.
+Even if the Sales Chart widget's API returns malformed data, only the Sales Chart displays an error, while KPIs and Recent Orders remain usable. Without an error boundary, the entire application would crash, leaving a blank white screen. User experience can be improved by **isolating error-prone components** that depend on dynamic data.
 
 <figure>
-  <img src="/images/angular-error-boundary/fallback-valid-v2.4b64a167f33f1e83.png" alt="State where all widgets are rendered">
-  <figcaption>State where all widgets are rendered</figcaption>
+  <img src="/images/angular-error-boundary/fallback-valid-v2.4b64a167f33f1e83.png" alt="すべてのウィジェットが描画されている状態">
+  <figcaption>すべてのウィジェットが描画されている状態</figcaption>
 </figure>
 
 <figure>
-  <img src="/images/angular-error-boundary/fallback-broken-v2.28c08d30c1631990.png" alt="State where only the sales chart is replaced by the fallback UI">
-  <figcaption>State where only the sales chart is replaced by the fallback UI</figcaption>
+  <img src="/images/angular-error-boundary/fallback-broken-v2.28c08d30c1631990.png" alt="売上チャートだけがフォールバックUIに置き換わった状態">
+  <figcaption>売上チャートだけがフォールバックUIに置き換わった状態</figcaption>
 </figure>
 
-#### Suppressing Rendering Errors and Skipping Display
+#### Swallowing Rendering Errors to Skip Display
 
-There are also cases where it may be fine not to display something if it cannot be rendered, without even showing a fallback UI. An example is a campaign banner rendered based on dynamically delivered settings. Even if the settings are broken and the banner cannot be rendered, the user shouldn't be troubled as long as the banner simply isn't displayed. In such cases, leaving the `@error` block empty allows you to suppress the error and skip the display.
+There are cases where you don't even need to show a fallback UI—if it can't render, simply not displaying it is fine. A campaign banner rendered based on dynamically delivered configurations is one such example. Even if the config is broken and the banner fails to render, users aren't inconvenienced as long as the banner simply doesn't appear. In cases like this, leaving the `@error` block empty allows you to swallow the error and skip rendering altogether.
 
 ```typescript
 // hide-on-error/hide-on-error.ts
@@ -128,23 +128,23 @@ import { CampaignBanner } from './campaign-banner';
 export class HideOnError {}
 ```
 
-It is important to note that even when you want to skip the display, an **empty** `@error` block cannot be omitted. You can compile without an `@error` block, but in that case, since there is no `@error` block to render when an exception occurs, the error will end up being thrown outside the boundary.
+Note that even when you want to skip display, **an empty** `@error` **block cannot be omitted**. It will compile without an `@error` block, but in that case, because there is no `@error` block to render when an exception occurs, the error will be thrown outside the boundary.
 
 <figure>
-  <img src="/images/angular-error-boundary/hide-on-error-valid-v2.5422276b2f2ab87d.png" alt="State where the banner is displayed">
-  <figcaption>State where the banner is displayed</figcaption>
+  <img src="/images/angular-error-boundary/hide-on-error-valid-v2.5422276b2f2ab87d.png" alt="バナーが表示されている状態">
+  <figcaption>バナーが表示されている状態</figcaption>
 </figure>
 
 <figure>
-  <img src="/images/angular-error-boundary/hide-on-error-broken-v2.ffca8c18a29acbed.png" alt="State where the banner is no longer displayed due to broken settings">
-  <figcaption>State where the banner is no longer displayed due to broken settings</figcaption>
+  <img src="/images/angular-error-boundary/hide-on-error-broken-v2.ffca8c18a29acbed.png" alt="設定が壊れてバナーが表示されなくなった状態">
+  <figcaption>設定が壊れてバナーが表示されなくなった状態</figcaption>
 </figure>
 
 ### Retrying Rendering
 
-Calling `$reset()`, which is available within `@error`, clears the error state and retries the rendering. However, if the situation hasn't changed, the same exception will just occur again and revert to the `@error` display, so it's necessary to call it after removing the cause of the error.
+Calling `$reset()`, which is available inside `@error`, clears the error state and retries rendering. However, if the underlying situation hasn't changed, the same exception will just occur again and return to the `@error` display, so you need to eliminate the cause of the error before calling it.
 
-In the next example, let's consider a case where the display settings for a chart saved by a user are corrupted, and the chart rendering fails. We place a button inside the error display to reset settings to their default values, and after reverting the settings, we call `$reset()` to redraw the chart.
+In the following example, consider a case where a user's saved chart display settings are corrupted, causing the chart to fail to render. We place a button inside the error display to reset the settings to their defaults, and after restoring them, call `$reset()` to redraw the chart.
 
 ```typescript
 // retry/retry.ts
@@ -178,21 +178,21 @@ export class Retry {
 }
 ```
 
-Within the `@error` block, `$reset` can be referenced as a function, so it can be passed as an argument to component methods like this. Since `$reset` is treated as a `() => void` type in template type checking, you can also type the method's argument as such.
+Inside the `@error` block, `$reset` can be referenced as a function, so you can pass it as an argument to a component method like this. In template type checking, `$reset` is treated as type `() => void`, allowing you to type the method's parameter accordingly.
 
 <figure>
-  <img src="/images/angular-error-boundary/retry-valid-v2.47fc942869a1ad58.png" alt="State where the chart is rendered">
-  <figcaption>State where the chart is rendered</figcaption>
+  <img src="/images/angular-error-boundary/retry-valid-v2.47fc942869a1ad58.png" alt="チャートが描画されている状態">
+  <figcaption>チャートが描画されている状態</figcaption>
 </figure>
 
 <figure>
-  <img src="/images/angular-error-boundary/retry-broken-v2.2777146d820e9a21.png" alt="State where the reset button is displayed">
-  <figcaption>State where the reset button is displayed</figcaption>
+  <img src="/images/angular-error-boundary/retry-broken-v2.2777146d820e9a21.png" alt="初期値に戻すボタンが表示された状態">
+  <figcaption>初期値に戻すボタンが表示された状態</figcaption>
 </figure>
 
-### Changing Display Based on Error Content
+### Changing the Display Based on the Error
 
-For example, consider a component that displays the account information of a signed-in user. If the user logs out in another tab, the session ends, and the user information that the component refers to during rendering is lost. In this case, unlike a simple rendering failure, we want to show a link to sign in again.
+For example, consider a component that displays account information for a logged-in user. If the user logs out in another tab, their session ends, and the user information referenced while the component is rendering is lost. Unlike a simple render failure, in this case we want to show a link to log back in.
 
 ```typescript
 // auth.ts (excerpt)
@@ -208,14 +208,14 @@ requireUser(): User {
 }
 ```
 
-Within the template, you can determine the error using the `when` condition of `@error`. Prepare a checking function in the component like the following.
+In the template, you can inspect the error using the `when` condition on `@error`. You prepare a predicate function on the component like this:
 
 ```typescript
 // error-types/error-types.ts (inside the component class)
 readonly isUnauthenticated = (error: unknown) => error instanceof UnauthenticatedError;
 ```
 
-Then, by declaring error branching conditions in the template, you can fall back to a different UI for each `when` condition. If an exception other than `UnauthenticatedError` occurs—for example, a `TypeError` during rendering because the user information is corrupted—the `@error` block without a condition will be displayed.
+Then, by declaring branching conditions for errors in the template, you can fall back to different UIs for each `when` condition. For exceptions other than `UnauthenticatedError`—such as a `TypeError` occurring during rendering because user information is corrupted—the unconditional `@error` block is displayed.
 
 ```typescript
 // error-types/error-types.ts
@@ -247,18 +247,18 @@ export class ErrorTypes {
 ```
 
 <figure>
-  <img src="/images/angular-error-boundary/error-types-signed-in.30df8f3d728b76bd.png" alt="State where the signed-in user is displayed">
-  <figcaption>State where the signed-in user is displayed</figcaption>
+  <img src="/images/angular-error-boundary/error-types-signed-in.30df8f3d728b76bd.png" alt="ログイン中のユーザーが表示されている状態">
+  <figcaption>ログイン中のユーザーが表示されている状態</figcaption>
 </figure>
 
 <figure>
-  <img src="/images/angular-error-boundary/error-types-signed-out.80dd2c50d65e0a0d.png" alt="State where the session has ended">
-  <figcaption>State where the session has ended</figcaption>
+  <img src="/images/angular-error-boundary/error-types-signed-out.80dd2c50d65e0a0d.png" alt="セッションが終了した状態">
+  <figcaption>セッションが終了した状態</figcaption>
 </figure>
 
 ### Collecting Rendering Errors with onViewError
 
-While error boundaries have made it possible to prevent application crashes, there are cases where simply suppressing them can be a problem. If errors occur frequently, something might be wrong with the backend API. In such cases, you might want to record the occurrence of fallbacks in an error collection service. Using the `onViewError` method of `ErrorHandler`, you can receive and process errors caught by error boundaries. The following example assumes the use of Sentry as an error collection service.
+While error boundaries make it possible to prevent application crashes, simply swallowing errors can cause issues in some cases. A high error frequency might indicate that something is wrong with a backend API. In situations like that, you may want to record occurrences of fallbacks in an error collection service. Using the `onViewError` method on `ErrorHandler`, you can **receive and process errors caught by error boundaries**. The following example assumes using Sentry as the error collection service.
 
 ```typescript
 // on-view-error/app-error-handler.ts
@@ -288,17 +288,17 @@ function selectorOf(type: Type<unknown>): string {
 }
 ```
 
-The `ErrorDetails` object includes the class (`declarationType`) and instance (`declarationInstance`) of the component or directive where the error occurred, as well as the class of the component declaring the boundary that caught the error (`boundary.type`). In this example, these are sent as Sentry tags, making it possible to aggregate which component's rendering failed on which screen. However, since class names are minified in production builds and the original name cannot be obtained from the `name` property, I'm using `reflectComponentType` to extract the component's selector and use it as the tag value.
+The `ErrorDetails` object includes the class (`declarationType`) and instance (`declarationInstance`) of the component or directive where the error occurred, as well as the class of the component declaring the boundary that caught the error (`boundary.type`). In this example, these are sent as Sentry tags so that you can aggregate which component's rendering failed on which screen. However, because class names are minified in production builds and original names cannot be retrieved from the `name` property, `reflectComponentType` is used to extract the component selector for the tag value.
 
 https://angular.dev/api/core/ErrorDetails
 
 ## Summary
 
-With the introduction of built-in error boundaries as template syntax, it has become quite simple to implement robust applications that do not crash easily. In administrative screens for complex business systems where Angular is often used, it might be a good idea to use error boundaries like firewalls so that an error in one part doesn't break the entire application.
+With the introduction of built-in error boundaries as template syntax, implementing resilient applications that don't easily crash has become considerably easier. In contexts where Angular is often used—such as complex enterprise administration panels with many features—it would be a good idea to use error boundaries like firewalls so that an error in one part doesn't break the entire application.
 
-Particularly in contexts like [A2UI](https://a2ui.org/) or Generative UI, where UIs are displayed based on JSON generated by an LLM, we are forced to handle non-deterministic and untrustworthy data on the client side. While defending with validation is important, leveraging error boundaries to ensure the application doesn't crash even in the worst-case scenario will likely become the standard going forward.
+In particular, in contexts like [A2UI](https://a2ui.org/) or Generative UI where UIs are displayed using LLM-generated JSON as input, we inevitably have to handle fundamentally non-deterministic and untrusted data on the client side. Defending with validation is important, but leveraging error boundaries so that the application doesn't crash even in the worst-case scenario will likely become a standard practice going forward.
 
-Personally, this is a feature I've wanted for a long time, so I'm very happy that it's finally available from v22.2. While keeping in mind that it is still a developer preview, let's actively make use of it.
+Personally, this is a feature I've wanted for a long time, so I'm very glad it's finally available starting in v22.2. While keeping in mind that it's in developer preview, let's make active use of it.
 
 The sample code for this article is available on GitHub.
 
