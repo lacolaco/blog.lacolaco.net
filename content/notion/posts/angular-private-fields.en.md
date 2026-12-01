@@ -16,18 +16,18 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: '702703962f8835a299ee3eeaeec16f0da8b2d6aee60daca501b8951fd34bba13'
+auto_translated_from: 'def982c101cc627c2db47f0e947acc5ded23b9a42de6c4367dec46c81ac668d2'
 ---
 
-Since the Angular v22.2.0 update, the behavior of the template compiler regarding private fields in component classes has changed. In this article, I will summarize the update and share my current thoughts on the semantics of field declarations that we should perhaps reconsider as a result.
+Starting with the Angular v22.2.0 update, the template compiler's behavior regarding private fields in component classes has changed. In this article, I'll summarize what changed and share my current thoughts on the semantics of field declarations that we need to rethink as a result.
 
-## Content of the Update
+## What Changed
 
-With the Angular v22.2.0 update, class fields (member variables) declared with the `private` modifier can now be referenced from within a component's template.
+In the Angular v22.2.0 update, class fields (member variables) declared with the `private` modifier can now be referenced from within a component's template.
 
 [https://github.com/angular/angular/pull/70188](https://github.com/angular/angular/pull/70188)
 
-Specifically, code like the following is now executable. Referencing the `name` field of a component using interpolation syntax no longer causes a compilation error.
+Specifically, code like the following can now be run. Referencing a component's `name` field using interpolation syntax no longer causes a compilation error.
 
 ```typescript
 import { Component } from '@angular/core';
@@ -41,7 +41,7 @@ export class GreetingComponent {
 }
 ```
 
-The restriction has only been relaxed for fields declared with the `private` modifier; ECMAScript private fields using the `#` prefix still cannot be referenced and will result in a compilation error as before.
+Only fields declared with the `private` modifier have had this restriction relaxed; ECMAScript private fields using the `#` prefix still cannot be referenced, just as before, and will cause a compilation error.
 
 ```typescript
 import { Component } from '@angular/core';
@@ -58,9 +58,9 @@ export class GreetingComponent {
 
 ## Background of the Change
 
-The background for this change is the support for [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/isolatedDeclarations.html) introduced in TypeScript 5.5. `isolatedDeclarations` ensures that each file can be independently converted into a type declaration file (`.d.ts`) without type checking.
+Behind this change is support for [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/isolatedDeclarations.html), which was introduced in TypeScript 5.5. `isolatedDeclarations` guarantees that each file can be transformed into a type declaration file (`.d.ts`) independently without type checking.
 
-Since Angular components are typically exported classes, their `public` and `protected` members are included in the class's external type declaration. For example, suppose you declare a Signal to be referenced from a template like this:
+Since an Angular component is usually an exported class, its `public` and `protected` members are included in the class's external type declarations. For example, suppose you declare a Signal referenced from the template like this:
 
 ```typescript
 export class GreetingComponent {
@@ -68,7 +68,7 @@ export class GreetingComponent {
 }
 ```
 
-Because `protected` members are accessible from derived classes, they are part of the class's external type. Therefore, under `isolatedDeclarations`, an explicit type annotation becomes necessary, as shown below:
+Because `protected` members can be accessed by derived classes, they are part of the class's external types. Therefore, under `isolatedDeclarations`, an explicit type annotation becomes necessary, like this:
 
 ```typescript
 export class GreetingComponent {
@@ -76,7 +76,7 @@ export class GreetingComponent {
 }
 ```
 
-On the other hand, `private` members are implementation details of the class, and there is no need to expose their specific types as part of the external API. Consequently, if fields used exclusively for templates can be made `private`, we can avoid redundant type annotations solely for generating type declaration files and instead leverage TypeScript's type inference directly.
+On the other hand, `private` members are implementation details of the class, so there is no need to expose their concrete types as an external API. Therefore, if template-only fields can be made `private`, you can avoid redundant type annotations that exist solely to generate declaration files, and simply rely on TypeScript's type inference.
 
 ```typescript
 export class GreetingComponent {
@@ -84,22 +84,22 @@ export class GreetingComponent {
 }
 ```
 
-Previously, members referenced from templates could not be `private`. Because of this, developers had no choice but to add type annotations to fields exposed to the template when enabling `isolatedDeclarations`. This change is a measure against that degradation of the developer experience.
+Previously, members referenced from a template could not be `private`. Because of this, when enabling `isolatedDeclarations`, developers had no choice but to add type annotations to fields exposed to templates. This change addresses that degradation in developer experience.
 
 ## Semantics of Component Class Fields
 
-To use component class field declarations effectively, I think it is necessary to clarify the semantics—what intention each type of field is declared with.
+To choose appropriately among field declarations in a component class, it is necessary to clarify the semantics—what intention each type of field is declared with.
 
-While there may be differences depending on the project, the traditional typical semantics would likely be as follows. Under the previous specifications, there was no difference at the functional level of Angular components between private fields using the `private` modifier and those using the `#` prefix. Therefore, there was no semantic need to distinguish between them, and as long as a policy was established within a project, there was no confusion.
+While I think there are differences depending on the project, the conventional, typical semantics would probably look something like this. Under the previous specifications, there was no difference at the functional level of an Angular component between private fields using the `private` modifier and those using the `#` prefix. As a result, there was no need to distinguish them semantically, and as long as a project decided on a policy of which one to use, there was no confusion.
 
-- `public`: An API exposed for access via the class instance.
-  - These rarely appear in production code. They are necessary when accessing an instance from a `ComponentFixture` in test code, but unnecessary for DOM tests using something like Testing Library.
-- `protected`: An internal API accessed only within the component.
-  - Since inheritance is rarely used in component classes, these effectively function as private fields that can also be accessed from templates. **Fields declared for template binding** can generally be `protected`.
-- `private`: An internal API accessed only from class methods.
-  - Since they cannot be referenced from the template, they are used for **injected dependency fields or internal state that you want to hide from the view**.
+- `public`: APIs exposed through paths where the class instance is accessed
+  - Rarely needed in production code. While necessary when accessing the instance from a `ComponentFixture` in test code, it is unnecessary for DOM tests using tools like Testing Library.
+- `protected`: Internal APIs accessed only within the component
+  - Since inheritance is hardly ever used in component classes, these effectively function as private fields and can also be accessed from the template. **Fields declared for template binding** can basically just be `protected`.
+- `private`: Internal APIs accessed only from class methods
+  - Since they cannot be referenced from the template either, they are used for **injected dependency service fields or internal state that should be hidden from the view**.
 
-Taken together, a component implementation like the following was a typical example until now.
+Putting it all together, the following component implementation was a typical example up until now.
 
 ```typescript
 import { Component, inject, signal } from '@angular/core';
@@ -117,7 +117,7 @@ import { Router } from '@angular/router';
   `,
 })
 export class ProfileEditorComponent {
-  // API for external calling via the class instance
+  // API for calling externally via the class instance
   public reset(): void {
     this.name.set('');
   }
@@ -134,29 +134,29 @@ export class ProfileEditorComponent {
 }
 ```
 
-## A Proposal for Semantics in the New Specification
+## Proposed Semantics Under the New Specification
 
-Given this change, it seems natural to view the template not as something external to the component class, but as something that **constitutes the component's implementation along with the class**.
+Given this change, it seems natural to view the template not as something external to the component class, but as something that **makes up the component's implementation together with the class**.
 
-Under this premise, the declarations could be used as follows:
+Under this premise, each declaration can be used as follows:
 
-- `public`: An API exposed to users of the class instance.
-  - Use only when direct external access via the component instance is required.
-- `protected`: An API exposed to derived classes.
-  - Basically not used. Use cases exist only in components designed for inheritance, which is extremely rare.
-- `private`: An internal component API.
-  - Can be used by both the class and the template. This becomes the basic form for state and methods referenced by the template.
+- `public`: APIs exposed to consumers of the class instance
+  - Used only when direct external access via the component instance is necessary.
+- `protected`: APIs exposed to derived classes
+  - Basically unused. There are use cases only in components designed for inheritance, which is extremely rare.
+- `private`: APIs internal to the component
+  - Usable from both the class and the template. Serves as the default form for state and methods referenced by the template.
 
-In this organization, by moving the role of "internal API for templates" previously held by `protected` to `private`, we avoid exposing specific types in the external type declaration and can utilize type inference even under `isolatedDeclarations`.
+In this arrangement, shifting the role of "internal APIs for templates"—which `protected` previously handled—to `private` avoids exposing concrete types in external type declarations, allowing us to leverage type inference even under `isolatedDeclarations`.
 
-On the other hand, what should we do with implementation details like dependency services or internal state that we do not want the template to reference directly? I think there are two main approaches to facing this problem.
+On the other hand, what should we do about implementation details that we don't want directly referenced from templates, such as dependent services or internal state? Broadly speaking, two approaches come to mind.
 
-### Strategy 1: Maintain Information Hiding within the Component
+### Approach 1: Maintain Information Hiding Within the Component
 
-One approach is to use TypeScript's `private` and ECMAScript's `#private` as different levels of visibility.
+One is to use TypeScript's `private` and ECMAScript's `#private` for different levels of visibility.
 
-- `private`: An internal component API shared by the class and the template.
-- `#private`: An implementation detail hidden even from the template, used only within the class body.
+- `private`: APIs internal to the component, shared between the class and the template
+- `#private`: Implementation details hidden even from the template and used only within the class body
 
 ```typescript
 @Component({
@@ -189,15 +189,15 @@ export class UserListComponent {
 }
 ```
 
-In this strategy, we maintain information hiding within the component between "visible to the template" and "class body only." We expose only read-only Signals, Resources, or intended operations to the template, while confining mutable state or low-level dependencies within `#private`. This effectively continues the traditional semantics of `protected` and `private` by shifting them to `private` and `#private`.
+In this approach, we retain information hiding inside the component between what is "visible to the template" and "class body only." We expose only read-only Signals, Resources, and intended operations to the template, while locking away mutable state and low-level dependencies in `#private`. This directly continues the previous semantics of `protected` and `private` by shifting them to `private` and `#private`.
 
-The advantage of this method is that visibility can be enforced by language features. On the other hand, two types of private syntax will coexist within a single class, and a mere difference in notation will carry the significant meaning of visibility from the Angular template.
+The advantage of this method is that visibility can be enforced by language features. On the other hand, two kinds of private syntax coexist within a single class, meaning a mere difference in notation carries the significant meaning of visibility from the Angular template.
 
-### Strategy 2: Replace Information Hiding with Separation of Concerns
+### Approach 2: Replace Information Hiding Within the Component with Separation of Concerns
 
-Another approach, which is my preference, is to interpret the template and the class as a single unit forming the component, and **opt not to perform information hiding within the component**. Instead, implementation details that need to be hidden from the template should not be held by the component in the first place.
+Another approach, which is my personal preference, is to interpret the template and class as a single cohesive unit forming the component, and choose **not to perform information hiding within the component**. Instead, we avoid having implementation details that need to be hidden from the template live in the component in the first place.
 
-What this change allows is access from the template to the component's own `private` fields. It does not mean that the `private` fields of nested objects are exposed. Taking advantage of this property, we move dependencies, state, and processes that should not be exposed to the template into other objects such as a Facade, ViewModel, or Store.
+What this change allows is access from the template to the component's own `private` fields. It does not expose `private` fields of nested objects. Taking advantage of this property, we move dependencies, state, and processing that should not be exposed to the template into separate objects such as a Facade, ViewModel, or Store.
 
 ```typescript
 @Injectable()
@@ -235,20 +235,20 @@ export class UserListComponent {
 }
 ```
 
-What is directly visible from the template is the component's `vm` field. Beyond that, only the public API of the `UserListViewModel` is available; `private` members like `http` or `selectedUserId` cannot be accessed.
+What the template sees directly is the component's `vm` field. Beyond that, it can only use the public API of `UserListViewModel` and cannot access `private` members like `http` or `selectedUserId`.
 
-In this strategy, the component class focuses on the responsibility of integrating the template with external objects, and implementations requiring information hiding are moved to separate objects.
+Under this approach, the component class focuses on the responsibility of integrating the template with external objects, delegating implementations that require information hiding to separate objects.
 
-### The Two Strategies
+### The Two Approaches
 
-The fundamental difference between the two proposals is **whether or not to establish a boundary for information hiding inside the component**. Depending on whether you think the class and the template have different contexts or share the same context, the semantics of private fields will change.
+What differs fundamentally between the two proposals is **whether to establish an additional information hiding boundary inside the component**. Depending on whether you think the class and the template have different contexts or share the same context, the semantics of private fields will change.
 
 | | Information Hiding via Field Visibility | Information Hiding via Objects |
 | ------- | ------- | ------- |
-| Visibility within the component | Divided into two stages with `private` and `#private` | All members are exposed to the template |
-| Location of implementation details | The same component class | Separate objects like ViewModel, Facade, Store |
+| Visibility within the component | Split into two levels with `private` and `#private` | All members are exposed to the template |
+| Where implementation details live | The same component class | Separate objects like ViewModel, Facade, Store |
 | Enforcement mechanism | Language features | Object boundaries |
-| Pros | Fewer additional abstractions; full tool support | No mixing of private syntaxes |
-| Cons | Two types of private syntax coexist | Effort of separating concerns; may be over-engineering for small components |
+| Pros | Fewer additional abstractions, complete tooling support | Avoids mixing private syntax |
+| Cons | Two kinds of private syntax coexist | Effort of separating responsibilities. Can be over-engineering for small components |
 
-There might be other approaches, but semantically, they will likely be variations of one of these two. Alternatively, if a project decides to expose everything to the template without much thought, that is not a problem either. What matters is intent and consistency.
+There may be other approaches as well, but semantically, I suspect they will likely be variations of one of these two. Alternatively, exposing everything to the template without overthinking it is not a problem either, if that's what the project decides. What matters is intent and consistency.

@@ -1,5 +1,5 @@
 ---
-title: 'Angular v22: Lazy Loading Business Logic with injectAsync'
+title: 'Angular v22: Lazy-Loading Business Logic with injectAsync'
 slug: 'angular-v22-injectasync'
 icon: ''
 created_time: '2026-06-21T23:49:00.000Z'
@@ -18,16 +18,16 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: 'b90f88266398885cf2ef78a2a4e0bcb7bbde2ce5661b42ea2abcd8c0621178b3'
+auto_translated_from: '581af21de174aeac54468ebef5148052b099814724a052f11af84d485973818d'
 ---
 
-The `injectAsync` function added in Angular v22 provides a new option for improving loading speeds. I'll introduce this new API while reviewing the lazy loading APIs that have existed until now.
+The `injectAsync` function added in Angular v22 offers a new option for improving load times. In this post, I'll review the lazy-loading APIs that existed previously and introduce this new API.
 
 https://angular.dev/guide/di/lazy-loading-services
 
-## `injectAsync` 
+## `injectAsync`
 
-The `inject` function used for dependency injection creates a static reference to the target being injected. Therefore, if the dependent side is included in the initial load JS, the side being depended upon will also increase the bundle size. In the following example, the `ReportView` component and the `ReportExporter` service are statically coupled, and their loading timing cannot be separated.
+The `inject` function used for dependency injection creates a static reference to the target being injected. Because of this, if the dependent side is included in the initial load JS, the depended-upon side similarly increases the bundle size. In the following example, the `ReportView` component and the `ReportExporter` service are statically coupled, and their load timing cannot be separated.
 
 ```typescript
 // Static import
@@ -44,9 +44,9 @@ export class ReportView {
 }
 ```
 
-If `ReportExporter` is not a feature that is always used, we might want to keep only `ReportView` in the initial load and delay `ReportExporter` so it's only loaded when the export button is pressed. That's what `injectAsync` achieves. This function asynchronizes the injection of a specific service, allowing for bundle splitting and making the module lazy-loadable.
+If `ReportExporter` isn't a feature that is always used, we might want to keep only `ReportView` in the initial load, deferring `ReportExporter` so that it is loaded for the first time when the export button is clicked. That's what `injectAsync` achieves. This function makes the injection of a specific service asynchronous, enabling bundle splitting and lazy-loading of modules.
 
-Following the example below, replace the reference to the `ReportExporter` service from a static import to a dynamic import in the argument of the `injectAsync` function. By doing this, the `this.exporter` field becomes a function that returns a reference to the service asynchronously when called. By `await`-ing the return value, you can use the service just as before.
+As shown in the following example, you replace the static import reference to the `ReportExporter` service with a dynamic import in the argument to the `injectAsync` function. By doing this, the `this.exporter` field becomes a function that, when called, returns a reference to the service asynchronously. If you `await` the return value, you can use the service just like before.
 
 ```typescript
 @Component({...})
@@ -64,15 +64,15 @@ export class ReportView {
 
 ### Usage Constraints
 
-Only services declared with `@Injectable({ providedIn: 'root' })` or the `@Service()` decorator can use `injectAsync`. Because they are integrated into the dependency injection system dynamically as modules are loaded, complex provider definitions are not supported.
+`injectAsync` can only be used with services declared with `@Injectable({ providedIn: 'root' })` or the `@Service()` decorator. Because of how it is dynamically integrated into the dependency injection system upon module loading, it does not support complex provider definitions.
 
-## Lazy Loading Methods and Use Cases
+## Lazy-Loading Methods and Use Cases
 
-As in the example above, if a portion of the features provided by an application is infrequently used, it's worth considering lazy loading to avoid compromising the experience for users who don't use those features. Angular provides several lazy loading APIs, but how to choose between them depends on the application domain—specifically, what granularity and at what boundaries the application's features can be divided.
+As in the example above, when a portion of the features provided by an application is infrequently used, it's worth considering lazy loading to avoid degrading the experience for users who don't use that feature. Angular provides several lazy-loading APIs, and choosing among them depends on the application domain—specifically, at what granularity and along what boundaries the application's features can be divided.
 
 ### Lazy Loading via Routes
 
-The largest granularity for lazy loading is splitting bundles by the Router's page loading unit (route). When you want to lazy load pages under a certain path together using parent-child route relationships, you can use `loadChildren`; when you want to lazy load a specific route, you can use `loadComponent`.
+The largest granularity of lazy loading is splitting bundles by the Router's page-loading units (routes). You can use `loadChildren` when you want to take advantage of parent-child route relationships to lazy-load pages under a certain path together, or `loadComponent` when you want to lazy-load a specific route.
 
 ```typescript
 import { Routes } from '@angular/router';
@@ -85,20 +85,20 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    // Lazy load the admin pages
+    // Lazy load admin pages
     loadComponent: () => import('./admin/admin.component'),
     loadChildren: () => import('./admin/admin.routes'),
   },
 ];
 ```
 
-In cases where accessible pages are clearly separated, such as by user permissions, introducing route-based lazy loading would likely be effective.
+In cases where accessible pages are cleanly separated by user permissions or similar criteria, introducing route-based lazy loading should prove effective.
 
 https://angular.dev/best-practices/performance/lazy-loaded-routes
 
 ### Lazy Loading Partial Views
 
-Using the `@defer` block, parts of a component view can be made lazy-loadable. The view is loaded and initialized only when that area enters the viewport or when the user performs an action.
+Using `@defer` blocks, you can make parts of a component view lazy-loadable. The view is loaded and initialized for the first time only when that area enters the viewport or when the user performs some action.
 
 ```typescript
 @defer {
@@ -108,30 +108,30 @@ Using the `@defer` block, parts of a component view can be made lazy-loadable. T
 }
 ```
 
-This is an option when a specific component within a descendant view has a large impact on bundle size, and its display speed is not mission-critical. For example, calendar widgets or complex forms come to mind. The comment section of a blog post that isn't part of the initial view would also be a prime candidate for this.
+You can choose this when a particular component among a component's descendant views has a significant impact on bundle size, and its rendering speed isn't mission-critical. Examples might include a calendar widget or complex forms. A comment section on a blog post that isn't included in the above-the-fold view would also be an ideal candidate.
 
-In cases where the frequency and timing of feature use vary depending on the screen area, lazy loading views with `@defer` would work effectively.
+In cases where the frequency and timing of feature usage diverge depending on the screen area, lazy-loading views with `@defer` should work well.
 
 https://angular.dev/best-practices/performance/defer
 
 ### Lazy Loading Services
 
-When a part of the logic, rather than the view, is deferrable, `injectAsync`, which I've introduced here, is the choice. If logic that uses a large third-party library is not needed for the initial load and its loading can be triggered when needed, that's where `injectAsync` comes in.
+When parts of the logic—rather than views—can be deferred, that's when you choose `injectAsync`, introduced in this article. If logic that relies on a large third-party library isn't needed for the initial load, and you can trigger loading when it becomes necessary, that's where `injectAsync` shines.
 
 https://angular.dev/best-practices/performance/lazy-loading-services
 
 ### Lazy Loading Modules
 
-Finally, it's a method often forgotten because it's not an Angular API, but lazy loading at the module level can be achieved simply by using standard ES Module dynamic imports (`import(...)`). This is because dynamic imports are converted into lazy loading within the Angular CLI build process. If the target to be loaded is just a function, class, or constant, it doesn't involve Angular's dependency injection or component system, so using plain dynamic imports is sufficient.
+Finally, an approach that's easy to forget because it isn't an Angular API: you can achieve module-level lazy loading simply by using ES Module dynamic imports (`import(...)`). That's because dynamic imports are converted into lazy loading during the Angular CLI build. If the targets being loaded are just functions, classes, constants, and so on, they have nothing to do with Angular's dependency injection or component system, so plain dynamic imports are all you need.
 
-You could split by the service that uses it—such as a library used only in specific use cases—or you could reference the service statically and then split by module inside it. This can be decided based on implementation preference. The only difference is whether the responsibility for asynchronous processing lies outside or inside the service. Personally, I think if `injectAsync` can cover it, that's fine, but when complex DI provider definitions are required, I wonder if it might be better to combine it with module-level lazy loading as appropriate.
+For a library used only in a specific use case, you can split by the service that uses it, or you can statically reference the service and split at the module level inside it. You can decide based on your implementation preferences. The only difference is whether the responsibility for asynchronous handling sits outside the service or inside it. Personally, I feel that if `injectAsync` can cover it, that's fine, but when complex DI provider definitions are needed, combining module-level lazy loading as appropriate might be the way to go.
 
 ## Summary
 
-- `injectAsync` enables bundle splitting and lazy loading at the service level by replacing DI references with dynamic imports.
+- `injectAsync` enables service-level bundle splitting and lazy loading by replacing DI references with dynamic imports.
 - It is limited to services declared with `@Injectable({ providedIn: 'root' })` or `@Service()`, and does not support complex provider definitions.
-- Lazy loading methods and units provided by Angular:
+- Lazy-loading methods and splitting units provided by Angular:
   - Routes: `loadChildren` / `loadComponent`
-  - Partial Views: `@defer`
+  - Partial views: `@defer`
   - Services: `injectAsync`
   - Other modules: `import(...)`

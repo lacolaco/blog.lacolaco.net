@@ -15,60 +15,60 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: '989c29da5ff87368bff237a21ce842808a22f31f1c1403ea475d6fb56d86b8a4'
+auto_translated_from: '9bb2781ff39010e3c62ef6b323e9d64cc33700ebd55bf672ce4c405fdf8a0029'
 ---
 
-From TSKaigi 2026 "When to Write Tests?"
+From TSKaigi 2026, "When Should You Write Tests?".
 
 https://blog.lacolaco.net/posts/tskaigi-2026-deck
 
 ---
 
-## What does it mean for software to be "soft"?
+## What Does It Mean for Software to Be "Soft"?
 
-If you're in the software business, I suspect you might have wondered this at least once. What exactly does it mean for software to be "soft"?
+If you work with software, you may have wondered about this at least once. What does it actually mean for software to be "soft"?
 
-Robert C. Martin has mentioned this several times in his works.
+Robert C. Martin has mentioned this multiple times across his writings.
 
-> Software was chosen as the term for these collections of programs... because it was intended to be "soft." It was intended to be a way to easily change the behavior of machines. If we didn't want the behavior of a machine to be easy to change, we called it hardware.
-> — Robert C. Martin, *Clean Architecture*
+> Software was invented to be “soft.” It was intended to be a way to easily change the behavior of machines. If we had wanted the behavior of machines to be hard to change, we would have called it hardware.
+> — Robert C. Martin, *Clean Architecture*, translated by Masanori Kado and Masahiro Takagi, KADOKAWA, 2018, p. 42
 
-> The first word in software is **soft**. Software is intended to be soft. It is intended to be easy to change. If you didn’t want it to be easy to change, you would have called it **hard**ware.
+> The first word in software is **soft**. Software is supposed to be soft. It is supposed to be easy to change. If you don't want it to be easy to change, you should call it **hard**ware.
 >
-> It is important to remember why software was invented. It was invented to make the behavior of machines easy to change. If the software is not easy to change, then it is thwarting the reason that software was invented.
-> — Robert C. Martin, *Clean Craftsmanship*
+> It's important to remember the raison d'être of software. Software was invented so that the behavior of machines could be easily changed. If software cannot be easily changed, you are thwarting software's raison d'être.
+> — Robert C. Martin, *Clean Craftsmanship: Disciplines, Standards, and Ethics*, translated by Masanori Kado, KADOKAWA, 2022, p. 270
 
-## Software and Changeability
+## Software and Modifiability
 
-Based on Martin's reasoning, for software to be "soft" means that it is **easy to change**. Changeability is the essential quality that software must not lack.
+Based on Martin's argument, for software to be "soft" means, in short, that **it is easy to change**. Ease of change is an indispensable essence of software.
 
-Conversely, software that has lost its ease of change and become difficult to modify is no longer "soft." I will refer to this state as the "hardening" of software. **Software that has become difficult to change has "hardened."**
+Conversely, software that has lost its ease of change and become difficult to change is no longer "soft." I will refer to this state as software "hardening." **Software that has become difficult to change has "hardened."**
 
-This "hardening" represents a loss of the software's very reason for being.
+"Hardening" is, in other words, the loss of its raison d'être as software.
 
-## Peter Naur's "Death of a Program"
+## Peter Naur's "The Death of a Program"
 
-By the way, Peter Naur described a situation similar to this "hardening" as early as 1985.
+By the way, regarding a state similar to this "hardening," Peter Naur noted the following back in 1985:
 
-> ...the building of the program is the same as the building of the theory of it by the programmer team. [...] the death of a program happens when the programmer team which has its theory is dissolved. A dead program may continue to be executed on a computer and produce useful results. The actual state of death is visible when one can no more answer intelligently to requests for modifications of the program.
-> ― Peter Naur, "Programming as Theory Building" (1985)
+> ...building the program is the same as building the theory of it by and in the team of programmers. ... The death of a program happens when the programmer team possessing its theory is dissolved. A dead program may continue to be used for execution in a computer and to produce useful results. The actual state of death becomes visible when demands for modifications of the program cannot be intelligently responded to.
+> — Peter Naur, "Programming as Theory Building" (1985)
 
-For Naur, the "death of a program" refers to a state where one can no longer respond to requests for modifications. This is exactly what it means for a program to lose its changeability.
+For Naur, "the death of a program" refers to a state where requests to modify the program can no longer be answered. This is precisely the loss of that program's modifiability.
 
-As Naur himself points out, just because a program has become difficult to change doesn't mean it stops running. It simply means it can no longer be changed. However, that program has undoubtedly lost its purpose as software.
+As Naur himself points out, just because it has become difficult to modify does not mean the program stops running. It has merely become unchangeable. However, that program has undeniably lost its raison d'être as software.
 
-## Changeability is a Relationship Between Humans and Software
+## Modifiability Is a Relationship Between Humans and Software
 
-What we can see from Naur's insight is that **changeability is not an inherent property of software**. In other words, changeability is not determined solely by the software's structure. There is no such thing as code that is absolutely easy or difficult to change; rather, changeability is determined by the relationship with the humans attempting to change that software.
+What we can also see from Naur's insight is that **modifiability is not an intrinsic property of software**. In other words, modifiability is not determined solely by the structure of the software. There is no such thing as code that is absolutely easy or difficult to change; it is the relationship with the human trying to change the software that determines modifiability.
 
-In the first place, "easy" or "difficult" are subjective sensations experienced by humans. Furthermore, one cannot evaluate changeability without the premise of "for what kind of change." Beyond that, what is considered easy is also influenced by the developer's knowledge and experience.
+In the first place, ease and difficulty are human perceptions. Moreover, one cannot evaluate modifiability without the premise of "for what kind of change." On top of that, what is easy is also influenced by the developer's knowledge and experience.
 
-When thinking about the changeability of software, I think we also need to consider the humans—the developers—who are in a position to change that software.
+When thinking about software modifiability, we also need to think about the people in the position of modifying that software—the developers.
 
 ## Summary
 
-- Software being "soft" means it is easy to change.
-- Loss of changeability = **The "Hardening" of software**
-  - Loss of the purpose of software
-  - Naur's "Death of a Program"
-- Changeability is a relationship between humans and software.
+- For software to be "soft" means that it is easy to change
+- Loss of modifiability = **Software "hardening"**
+  - Loss of its raison d'être as software
+  - "The death of a program" according to Naur
+- Modifiability is a relationship between humans and software

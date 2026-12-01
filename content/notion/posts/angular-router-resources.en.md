@@ -18,20 +18,20 @@ features:
   katex: false
   mermaid: false
   tweet: false
-auto_translated_from: '37929e906fe7f1cb0508392865a8380bebcd7f2e732cfb309e3701c0bf00a78b'
+auto_translated_from: 'a57046108b3549eb4f04b9ac34fba8bf0f35070d7aa592796b70ef27cbadbcc8'
 ---
 
-Router Resources, released in Angular v22.2, is the long-awaited full-scale integration API for the Router and Signals. In this article, I will explain its basic usage through specific use cases.
+Released in Angular v22.2, **Router Resources** is the long-awaited API providing full-fledged integration between the Router and Signals. In this article, I'll explain its basic usage through concrete use cases.
 
 https://angular.dev/guide/routing/data-fetching-with-resources
 
 ## How to Use Router Resources
 
-### Blocking Data Fetching During Navigation
+### Blocking Data Fetching on Navigation
 
-The most typical use case is fetching data during a Router navigation and waiting for the data to be ready before moving to the page. Until now, Observable/Promise-based data resolvers handled this, but an intuitive Signal-based API has been introduced to take over the same role. Let's look at a concrete comparison between the old and new code.
+The most typical use case is fetching data upon Router navigation, waiting for the data to be ready before moving to the page. Previously, Observable- or Promise-based data resolvers handled this, but an intuitive API has now been introduced to replace that role in a Signal-based manner. Let's look at this concretely by comparing the old and new code.
 
-Take the case of fetching user data using an ID in the URL path during page navigation. Conventionally, you would declare a resolver function like this, and the component would receive the already fetched user data.
+Take the case of fetching user data using an ID in the URL path during a page transition. Traditionally, you would declare a resolver function like this, and the component would receive the fetched user data:
 
 ```typescript
 // app.config.ts
@@ -63,7 +63,7 @@ export const routes: Routes = [
 ];
 ```
 
-The component receives the fetched `User` as an input signal via `withComponentInputBinding`. This is typical data fetching during navigation using a data resolver.
+The component receives the fetched `User` as an input signal via `withComponentInputBinding`. This is typical data fetching on navigation using a data resolver.
 
 ```typescript
 // user-profile.ts
@@ -81,7 +81,7 @@ export class UserProfile {
 }
 ```
 
-Rewriting this with Router Resources looks like the following. First, to use Router Resources, add `withRouterResources()` to the Router configuration. Then, declare a function in the `Route.resources` property instead of a data resolver. This function takes a `ResourceContext` object as an argument and returns a key-value object of resources. `ResourceContext` holds various parameters as Signals; for example, `ctx.params()` is a Signal containing the path parameters. Since the resolved `value()` of the resource is passed to the component, the code remains exactly the same as in the data resolver case and requires no changes.
+Rewriting this with Router Resources looks like the following. First, to use Router Resources, you add `withRouterResources()` to the Router configuration. Then, instead of a data resolver, you declare a function on the `Route.resources` property. This function takes a `ResourceContext` object as an argument and returns a key-value object of resources. `ResourceContext` holds various parameters as Signals; for example, `ctx.params()` is a Signal containing the path parameters. Because the component receives the resolved `value()` of the resource, no changes are needed—it can stay exactly the same code as with the data resolver.
 
 ```typescript
 // app.config.ts
@@ -127,15 +127,15 @@ export const routes: Routes = [
 ];
 ```
 
-In this example, the data resolver was replaced by Router Resources, but if it were just about replacement, a new API wouldn't be necessary. From here, let's look at the advantages that only Router Resources can offer.
+In this example, the data resolver was replaced by Router Resources, but if it were just a drop-in replacement, a new API wouldn't really be necessary. From here on, let's look at the advantages that only Router Resources can offer.
 
 ### Non-blocking Data Fetching
 
-The behavior of a data resolver is **blocking**, meaning it navigates to the page only after the data fetch is complete. While this helps in ensuring state consistency before reaching a page that needs data, it has several drawbacks. One is a user experience issue where data fetching must be waited for on the previous page, making it feel as though the screen has frozen. It is difficult to manage waiting time with skeletons or loading UIs. Another issue is the fragmentation of code. Since data resolvers are always blocking, fetching non-blocking data ends up being written on the component side. Even though it is the same concern—data fetching associated with page navigation—the code gets scattered.
+The behavior of data resolvers is **blocking**, meaning the page transition only occurs after data fetching completes. While this helps keep state consistent before navigating to a page that requires data, it has several drawbacks. One is user experience: the user waits on the previous page while data is fetched, making the screen feel frozen. It is difficult to manage that wait time with skeletons or loading UI. Another drawback is code fragmentation. Because data resolvers are always blocking, non-blocking data fetching has to be written in the component. Even though both share the same concern—fetching data associated with a page transition—the code ends up scattered.
 
-**Router Resources allows you to choose whether data fetching should be blocking or non-blocking.** This allows data fetching code associated with Router-dependent page transitions to be centralized in one place. Let's look at it concretely.
+Router Resources allows you to **choose whether data fetching is blocking or non-blocking**. This lets you consolidate data fetching code associated with Router-dependent page transitions in one place. Let's take a closer look.
 
-Unlike the previous example, let's display a loading indicator while fetching user data, an error message if it fails, and the user info once fetched. With the conventional API, the component would receive the path parameter as an input signal via `withComponentInputBinding`, and it would also be the component's responsibility to create a resource using that parameter.
+Unlike the previous example, suppose we want to show a loading indicator while fetching user data, display an error if it fails, and display the user information once retrieved. With the traditional API, the component receives path parameters as input signals via `withComponentInputBinding`, and creating a resource that uses them as parameters also becomes the component's responsibility.
 
 ```typescript
 // user-profile.ts
@@ -176,7 +176,7 @@ export const routes: Routes = [
 ];
 ```
 
-With Router Resources, it looks like this. You create the resource in the `resources` function of the route configuration, but unlike the previous example, you wrap the resource with the `nonBlocking` function. By doing this, the component receives not the `value()` fetched by the resource, but the **resource object itself**. In other words, it receives not `user` but `userResource`.
+With Router Resources, this looks as follows. You create the resource in the route configuration's `resources` function, but unlike the earlier example, you wrap the resource with the `nonBlocking` function. Doing this means the component receives not the `value()` fetched by the resource, but **the resource object itself**. In other words, rather than `user`, it receives `userResource`.
 
 ```typescript
 // app.routes.ts
@@ -205,7 +205,7 @@ export const routes: Routes = [
 ];
 ```
 
-The component **receives the resource object as an input signal** from the start. Since the resource object also holds the data fetching state and errors, it can handle UI changes according to the state, just like before. It's also worth noting that the concern regarding data fetching has disappeared from the component, and the dependency on the service has been eliminated. Through Router Resources, a component can achieve a higher level of separation as a presentation layer. The internal details of how data is fetched are encapsulated behind the resource.
+From the start, the component **receives the resource object as an input signal**. Because the resource object also holds the data fetching status, errors, and so forth, it can handle UI transitions according to the state just as before. It's also worth noting that the concern of data fetching disappears from the component, eliminating dependencies on services. With Router Resources, the component can achieve a higher degree of separation as a presentation layer. The internal details of how data is fetched are hidden behind the resource.
 
 ```typescript
 // user-profile.ts
@@ -232,9 +232,9 @@ export class UserProfile {
 
 ### Parallel Execution of Data Fetching Across Parent and Child Routes
 
-Another advantage of Router Resources is the ability to execute data fetching across multiple routes in parallel. Data resolvers are executed sequentially from the parent route to the child route. Even if the data fetches have no dependencies on each other, the child must wait for the parent to complete.
+Another advantage of Router Resources is that data fetching across multiple routes can be executed in parallel. Data resolvers run sequentially from parent route to child route. Even when there are no dependencies between the data fetches, the child must wait for the parent to complete.
 
-Let's take a page that displays a user profile and a list of posts as an example. The parent route fetches the user information, and the child route fetches that user's list of posts. Both can be fetched as long as the ID from the URL is known; there's no need to wait for the user info fetch to complete to fetch the post list.
+Let's take a page displaying a user profile and a list of posts as an example. The parent route fetches user information, and the child route fetches that user's post list. Both can be fetched as long as the ID from the URL is known, and there is no need to wait for user info to finish loading before fetching posts.
 
 ```typescript
 // app.routes.ts
@@ -273,9 +273,9 @@ export const routes: Routes = [
 ];
 ```
 
-`UserPage` displays the user information and a `RouterOutlet`, inside which `UserPosts` displays the list of posts. Since a child route with an empty path inherits the parent's path parameters, the same `id` can be used in the child. As in the previous examples, the component receives the fetched `user` and `posts` via `withComponentInputBinding`. In this setup, if fetching user information takes 200ms and fetching the post list takes 300ms, the total wait time for data fetching would be 500ms.
+`UserPage` displays user information and a `RouterOutlet`, inside of which `UserPosts` displays the list of posts. Because a child route with an empty path inherits parent path parameters, the child can also use the same `id`. As in previous examples, the components receive the fetched `user` and `posts` respectively via `withComponentInputBinding`. In this setup, if fetching user info takes 200 ms and fetching posts takes 300 ms, you end up waiting a total of 500 ms for data fetching.
 
-Replacing this with Router Resources looks like the following. **Router Resources loads resources for the parent and child routes that match the destination in parallel.** Since the fetching of user info and the post list proceeds in parallel, in the previous example, the total wait time for data fetching would not be 500ms, but around 300ms, which is the duration of the slower one.
+Replacing this with Router Resources looks like the following. Router Resources **loads resources of matched parent and child routes in parallel**. Since fetching user info and the post list proceeds concurrently, in the previous example the data fetching wait time is not a total of 500 ms, but around 300 ms, corresponding to the slower one.
 
 ```typescript
 // app.routes.ts
@@ -322,9 +322,9 @@ export const routes: Routes = [
 
 #### Appendix: Depending on a Parent Route's Resource
 
-Consider a case where a child route fetches a post list using an organization ID included in the user information fetched by the parent route. In this case, the fetching criteria cannot be determined by URL parameters alone; the child depends on the parent's resource. As of v22.2.0, Router Resources does not have an API to reference a parent route's resource from the context of the `resources` function, but [PR #70587](https://github.com/angular/angular/pull/70587), which addresses this use case, is currently in development.
+Consider a case where a child route fetches a post list using an organization ID contained in the user information fetched by the parent route. In this case, URL parameters alone are not sufficient to determine the fetch conditions, and the child depends on the parent's resource. As of v22.2.0, Router Resources has no API to reference a parent route's resource from the context of the `resources` function, but [PR #70587](https://github.com/angular/angular/pull/70587) addressing this use case is currently in progress.
 
-In this draft, `ResourceContext.resources` is exposed to inherit resources from ancestor routes, allowing resources declared in the parent to be retrieved via `ctx.resources()`. Rewriting the previous `postsResource` according to this proposal would look like the following. In this example, assume `User` has an `organizationId` and the post fetching service accepts that ID.
+In this draft, `ResourceContext.resources` is exposed to inherit ancestor routes' resources, allowing you to extract resources declared in a parent via `ctx.resources()`. Rewriting the previous `postsResource` according to this proposal looks like the following. In this example, assume `User` has an `organizationId`, and the post retrieval service takes that ID.
 
 ```typescript
 // app.routes.ts
@@ -348,9 +348,9 @@ const postsResource = (ctx: ResourceContext) => {
 
 ### Reloading Without Re-navigation
 
-Consider a scenario where you edit a name in a user list and want to re-fetch the list after saving. Instead of just displaying the saved value, you want to reflect the updated data from the server in the list. In this example, assume `UserService.getUsers()` returns the list as a `Promise<User[]>` and `saveUser(user)` saves the user info and returns a `Promise<void>`.
+Consider a case where you edit a name in a user list and want to refetch the list after saving. Rather than displaying the saved value directly, you want to reflect the data updated on the server back into the list. In this example, assume `UserService.getUsers()` returns the list as `Promise<User[]>`, and `saveUser(user)` saves the user information and returns `Promise<void>`.
 
-If you are fetching the list using a data resolver, re-fetching after saving also requires navigation. You would specify `onSameUrlNavigation: 'reload'` to handle navigation to the same URL, and `runGuardsAndResolvers: 'always'` to re-execute the resolver even if the path parameters haven't changed. With this method, route matching and guard evaluation are also re-executed just to update the list after saving.
+When the list is fetched using a data resolver, refetching after saving also requires navigation. You specify `onSameUrlNavigation: 'reload'` to handle navigation to the same URL, and `runGuardsAndResolvers: 'always'` to re-run resolvers even if path parameters haven't changed. With this approach, updating the list after saving also re-evaluates route matching and guards.
 
 ```typescript
 // app.routes.ts
@@ -400,7 +400,7 @@ export class UserList {
 }
 ```
 
-With Router Resources, you only need to call `reload()` on the list's resource after the save is complete.
+With Router Resources, all you need to do is call `reload()` on the list resource after saving completes.
 
 ```typescript
 // app.routes.ts
@@ -450,9 +450,9 @@ export class UserList {
 }
 ```
 
-In the case of a blocking resource, since only the fetch result is passed to the input signal, the resource object is referenced from `ActivatedRoute.resources`. The list is re-fetched after waiting for the save to complete, and the change in the fetch result is reflected in the input signal as well. While the saving logic remains on the component side, there is no need to duplicate the list fetching logic.
+For blocking resources, only the fetch result is passed to the input signal, so the resource object is referenced from `ActivatedRoute.resources`. You wait for the save to complete before refetching the list, and the change in the fetched result is reflected in the input signal as well. While the save logic remains in the component, there is no need to duplicate the list fetching logic.
 
-In the case of a non-blocking resource, you can directly call `reload()` on the received resource. However, as of 22.2.0, a type corresponding to the resource with the `reload` method passed by the Router has not been made public. For now, it is probably best to prepare your own type as in the following example.
+For non-blocking resources, you can directly call `reload()` on the received resource. However, as of 22.2.0, a type corresponding to resources with the `reload` method passed by the Router has not been exposed. For now, it is probably best to prepare your own type, as shown in the following example.
 
 ```typescript
 // user-list.ts
@@ -489,9 +489,9 @@ export class UserList {
 
 ### Reactive Data Fetching Based on Query Parameters
 
-Consider updating search results on the same page when changing search criteria. Let the URL of the user search page be `/users?q=alice`, where the search term is stored in the query parameter `q`. When the search term changes, the URL becomes `/users?q=bob`, and search results are updated while continuing to use the same component. In this example, assume `UserService.searchUsers(q)` returns the search results as a `Promise<User[]>`.
+Consider a case where search criteria change on the same page, updating search results accordingly. Suppose the user search page URL is `/users?q=alice`, with the search term stored in query parameter `q`. Changing the search term changes the URL to `/users?q=bob`, updating search results while continuing to use the same component. In this example, assume `UserService.searchUsers(q)` returns the search results as `Promise<User[]>`.
 
-Conventionally, the component would receive the query parameter as an input signal and hold a resource that uses it as the fetch condition.
+Previously, the component would receive the query parameter as an input signal and hold a resource using it as the fetch condition.
 
 ```typescript
 // user-search.ts
@@ -539,7 +539,7 @@ export const routes: Routes = [
 ];
 ```
 
-With Router Resources, the search term is read from `ctx.queryParams()`, and the resource is wrapped with `nonBlocking()`. The update of query parameters does not wait for the search to complete, and the resource fetches data in response to changes in the search term.
+With Router Resources, you read the search term from `ctx.queryParams()` and wrap the resource with `nonBlocking()`. Query parameter updates do not wait for the search to complete, and the resource fetches data in response to changes in the search term.
 
 ```typescript
 // app.routes.ts
@@ -567,9 +567,9 @@ export const routes: Routes = [
 ];
 ```
 
-The component receives the resource as an input signal and displays the fetch state and search results as before. The logic connecting search criteria to data fetching moves to the Router side, and the component no longer depends on the search service.
+The component receives the resource as an input signal and displays the fetch status and search results just as before. The logic connecting search criteria to data fetching moves to the Router side, and the component no longer depends on the search service.
 
-What's important here is that the resource uses **only the search term's `q` parameter as a fetch condition, not the entire set of query parameters**. It converts `q` into a Signal using `computed` before reading it in the `params` function. Even if other query parameters for toggling display methods change, as long as `q` remains the same, neither re-fetching nor re-rendering occurs. The benefit of Signals—fine-grained reactivity—can also be applied to changes in URL state.
+The important point here is that the resource **uses only the search term's `q` parameter as its fetch condition, not the entire query parameters**. It uses `computed` to convert only `q` into a Signal before reading it with the `params` function. Even if another query parameter toggling the display mode changes, as long as `q` remains the same, neither refetching nor re-rendering will occur. The fine-grained reactivity that is a benefit of Signals can be applied to URL state changes as well.
 
 ```typescript
 // user-search.ts
@@ -603,9 +603,9 @@ export class UserSearch {
 }
 ```
 
-### Data Fetching with `httpResource`
+### Data Fetching Using `httpResource`
 
-Not only `resource()`, but also resources created with `httpResource()` can be passed to Router Resources. When fetching user information via `GET /api/users/:id`, instead of writing a loader through a service, you can simply construct the request URL from the path parameter. `httpResource()` executes an HTTP request in response to changes in the Signal read by the function that returns the URL. In this example, when the ID changes, the user info is re-fetched.
+With Router Resources, you can pass not only `resource()` but also resources created with `httpResource()`. When fetching user information via `GET /api/users/:id`, instead of writing a loader through a service, you can simply construct the request URL from path parameters. `httpResource()` executes an HTTP request in response to changes in the Signal read by the function returning the URL. In this example, user information is refetched when the ID changes.
 
 ```typescript
 // app.routes.ts
@@ -629,11 +629,11 @@ export const routes: Routes = [
 ];
 ```
 
-## Points to Consider
+## Considerations
 
-A point to consider when using Router Resources is the issue of type inference. While this has existed for some time, the resource name declared in the route configuration and the input name received by the component rely on **matching names**. Detecting mismatches with static type checking requires some ingenuity.
+One consideration when using Router Resources is the challenge of type inference. As has been the case before, the resource name declared in the route configuration and the input name received by the component depend on **matching names**. Detecting mismatches via static type checking requires some effort.
 
-For example, consider a utility type like the following. Consolidate resource declaration types and functions in `user-profile.resources.ts`, and use `satisfies` to check for a match between resource names and types. Reference that function in the route configuration, and on the component side, import and implement `UserProfileResourceInputs` derived from the declaration side. With this, `satisfies` will cause an error if the resource declaration name is wrong, and `implements` will cause an error if you forget to declare `userResource` on the component side or use a different name or type. However, what can be checked is limited to the class property names and types; it cannot verify `alias` usage for inputs or the correctness of the mapping to the component specified in the route.
+For instance, consider a utility type like the following. We gather the resource declaration types and function in `user-profile.resources.ts`, and check that the resource names and types match using `satisfies`. The route configuration references that function, and the component imports and implements `UserProfileResourceInputs`, derived on the declaration side. With this, if you make a mistake with a resource declaration name, `satisfies` will error, and if you forget to declare `userResource` in the component or give it a different name or type, `implements` will raise an error. However, what can be checked is limited to the class property names and types; it cannot verify correctness regarding input `alias`es or the correspondence with the component specified for the route.
 
 ```typescript
 // router-resource.types.ts
@@ -730,10 +730,10 @@ export class UserProfile implements UserProfileResourceInputs {
 
 ## Summary
 
-What I realized from thinking through actual use cases is that Router Resources allows you to move the concern about the data fetching path out of the component. It enables you to handle data and its fetch state, abstracted as a resource, without having knowledge of how it is being fetched.
+What I realized after actually exploring these use cases is that Router Resources lets you move concerns about data fetching channels outside of the component. You can handle data and its fetch state abstracted as resources without having knowledge of how it is fetched.
 
-Even as of 22.2.0, where it was implemented as a developer preview, there are already many benefits to replacing data resolvers, and it will likely become an essential element if you design applications based on Signals. While there are still areas where functionality is lacking, I believe that by actively using it and providing feedback, we can help refine the framework.
+Even at the point of 22.2.0 where it is implemented as a developer preview, there are already many advantages to replacing data resolvers, and I think it will become an indispensable element when designing Signal-based applications. While some features are still lacking, actively using it and providing feedback should help make the framework even more refined.
 
-The sample code for this article is available on GitHub in a working format.
+The sample code used here is published on GitHub in a working form:
 
 https://github.com/lacolaco/angular-router-resources-sandbox
