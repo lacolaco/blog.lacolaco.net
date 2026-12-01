@@ -17,7 +17,7 @@ cdt() { (cd /tmp && "${CDT[@]}" "$@"); }
 
 # launch の途中で失敗したら、それまでに起動したものを止める
 abort_launch() {
-  [[ -n "${BROWSER_SESSION:-}" ]] && cdt stop --sessionId "$BROWSER_SESSION" >/dev/null 2>&1
+  if [[ -n "${BROWSER_SESSION:-}" ]]; then cdt stop --sessionId "$BROWSER_SESSION" >/dev/null 2>&1 || true; fi
   local g
   for g in ${SITE_PGID:-} ${WORKER_PGID:-}; do kill -TERM -- "-$g" 2>/dev/null || true; done
   rm -rf "$RUN_DIR/state"
