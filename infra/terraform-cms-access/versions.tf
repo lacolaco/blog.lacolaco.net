@@ -10,6 +10,10 @@ terraform {
       source  = "integrations/github"
       version = "~> 6.13"
     }
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.5"
+    }
     time = {
       source  = "hashicorp/time"
       version = "~> 0.14"

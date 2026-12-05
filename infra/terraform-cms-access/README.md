@@ -25,7 +25,7 @@ CMSのAccessアプリケーション (`lacolaco-cms`、ドメイン`cms.lacolaco
 - サービストークンのヘッダーを付けた`GET https://cms.lacolaco.dev/content/posts`が200を返す。
 - ヘッダー無しの要求は、Accessのログインへの302を返す。
 
-この付与はコードで管理していない。アプリケーションのポリシーを`cf`で更新するときは、このポリシーを一覧に残す。外れると、ビルドはCMSから記事を取得できずに失敗する。
+この付与はコードで管理していない。アプリケーションのポリシーを`cf`で更新するときは、このポリシーを一覧に残す。外れると、ビルドはCMSから記事を取得できずに失敗する。`check`ブロック`build_token_reaches_cms`が、`plan`と`apply`のたびにサービストークンで`/content/properties`を取得し、200でなければ警告する。
 
 ## apply の手順
 

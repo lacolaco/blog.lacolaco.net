@@ -8,27 +8,24 @@ locals {
   cloudflare_account_id = data.cloudflare_zone.this.account.id
 }
 
-# ビルドが CMS の Content API を Access の Service Auth で通るためのサービストークン。
 resource "cloudflare_zero_trust_access_service_token" "blog_build" {
   account_id = local.cloudflare_account_id
-  name       = "blog.lacolaco.net build (GitHub Actions)"
-  duration   = "8760h"
+  # 置き換えで新旧のトークンが同時に存在するため、名前を作成日で区別する。
+  name     = "blog.lacolaco.net build ${formatdate("YYYY-MM-DD", time_rotating.blog_build_token.rfc3339)}"
+  duration = "8760h"
 
-  # time_rotating が置き換わる (= ローテーション期限を過ぎた) とトークンも作り直し、新しい期限を得る。
-  # 新しいトークンと secret を先に用意し、古いトークンの削除を最後にして、置き換え中のビルドを止めない。
+  # 古いトークンの削除を新しい secret の登録の後にして、置き換え中のビルドを止めない。
   lifecycle {
     replace_triggered_by  = [time_rotating.blog_build_token]
     create_before_destroy = true
   }
 }
 
-# ローテーション期限の 300 日を過ぎたあとの最初の plan/apply で置き換えが提案される。
-# トークンの有効期限 (365 日) より 65 日早いので、その間に apply すればビルドは止まらない。
+# トークンの有効期限 (365 日) より前に置き換えを提案させる。
 resource "time_rotating" "blog_build_token" {
   rotation_days = 300
 }
 
-# CMS の Access アプリケーションへ付ける再利用可能なポリシー。付け外しは README の手順で行う。
 resource "cloudflare_zero_trust_access_policy" "blog_build" {
   account_id = local.cloudflare_account_id
   name       = "blog.lacolaco.net build service token"
@@ -50,7 +47,6 @@ resource "github_actions_secret" "cms_access_client_secret" {
   plaintext_value = cloudflare_zero_trust_access_service_token.blog_build.client_secret
 }
 
-# apply を忘れてトークンが失効する前に、Cloudflare が期限の近いサービストークンをメールで知らせる。
 resource "cloudflare_notification_policy" "expiring_service_token" {
   account_id = local.cloudflare_account_id
   name       = "Expiring Access service tokens"
@@ -58,6 +54,22 @@ resource "cloudflare_notification_policy" "expiring_service_token" {
   enabled    = true
   mechanisms = {
     email = [{ id = var.notification_email }]
+  }
+}
+
+# ポリシーのアプリケーションへの付与はコード外のため、外れたら plan で警告する。
+check "build_token_reaches_cms" {
+  data "http" "content_properties" {
+    url = "https://cms.lacolaco.dev/content/properties"
+    request_headers = {
+      "CF-Access-Client-Id"     = cloudflare_zero_trust_access_service_token.blog_build.client_id
+      "CF-Access-Client-Secret" = cloudflare_zero_trust_access_service_token.blog_build.client_secret
+    }
+  }
+
+  assert {
+    condition     = data.http.content_properties.status_code == 200
+    error_message = "サービストークンで CMS に到達できない。README の手順でポリシーをアプリケーションに付与する。"
   }
 }
 
