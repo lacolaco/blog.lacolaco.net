@@ -24,7 +24,7 @@ Preconditions:
 
 - `$S doctor $R`の全行が`ok`。特に「worker index answers 'Angular' with hits」。
 - `source "$R/state/env"`済み。
-- 公開済みの記事`angular-signal-forms-prototype` (題「AngularのSignal Forms（プロトタイプ）をチラ見する」) と、日英の両方がある`angular-error-boundary`が`content/notion/posts/`にある。
+- 公開済みの記事`angular-signal-forms-prototype` (題「AngularのSignal Forms（プロトタイプ）をチラ見する」) と、日英の両方がある`angular-error-boundary`がCMSにあり、devサーバーが`astro sync`の度にContent APIから取る。
 - 状態の文言を待つ式を変数に入れておく。
 
 ```bash

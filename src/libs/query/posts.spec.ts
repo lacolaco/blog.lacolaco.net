@@ -179,9 +179,9 @@ describe('queryAdjacentPosts', () => {
 
   it('同 locale で slug が衝突していても現在の記事を id で特定する', () => {
     // dev では draft を含む全件が渡るため (queryAvailablePosts)、
-    // content/posts/ の下書きが Notion 由来の記事と slug 衝突しうる
-    const draft = createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md');
-    const published = createMockPost('foo', new Date('2023-01-04'), 'notion/posts/foo.md');
+    // 下書きが公開済みの記事と slug 衝突しうる
+    const draft = createMockPost('foo', new Date('2023-01-02'), 'article-foo-draft');
+    const published = createMockPost('foo', new Date('2023-01-04'), 'article-foo-published');
     const posts = [
       createMockPost('post-1', new Date('2023-01-01')),
       draft,
@@ -191,7 +191,7 @@ describe('queryAdjacentPosts', () => {
 
     const result = queryAdjacentPosts(posts, published);
 
-    expect(result.prev?.id).toBe('posts/foo.md');
+    expect(result.prev?.id).toBe('article-foo-draft');
     expect(result.next?.data.slug).toBe('post-2');
   });
 
@@ -380,26 +380,26 @@ describe('assertUniqueSlugs', () => {
     expect(() => assertUniqueSlugs(posts)).not.toThrow();
   });
 
-  it('同 locale (ja) で slug 重複があると throw する (Notion 由来 vs 直接執筆の衝突を検知)', () => {
+  it('同 locale (ja) で slug 重複があると throw する (公開済みの記事と別の記事の衝突を検知)', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPost('dup', new Date('2023-01-01'), 'notion/posts/dup.md'),
-      createMockPost('dup', new Date('2023-01-02'), 'posts/dup.md'),
+      createMockPost('dup', new Date('2023-01-01'), 'article-dup-published'),
+      createMockPost('dup', new Date('2023-01-02'), 'article-dup-draft'),
     ];
     expect(() => assertUniqueSlugs(posts)).toThrow(/dup/);
   });
 
   it('throw 時のメッセージに衝突 entry の id が両方含まれる', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPost('foo', new Date('2023-01-01'), 'notion/posts/foo.md'),
-      createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md'),
+      createMockPost('foo', new Date('2023-01-01'), 'article-foo-published'),
+      createMockPost('foo', new Date('2023-01-02'), 'article-foo-draft'),
     ];
     try {
       assertUniqueSlugs(posts);
       throw new Error('expected to throw');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      expect(message).toContain('notion/posts/foo.md');
-      expect(message).toContain('posts/foo.md');
+      expect(message).toContain('article-foo-published');
+      expect(message).toContain('article-foo-draft');
     }
   });
 
