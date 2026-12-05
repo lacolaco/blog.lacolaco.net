@@ -47,16 +47,13 @@ merge を除いた以下は 1 単位として実行 (途中で止めるな):
 4. `gh pr checks --watch` をバックグラウンドで起動
 5. CI 完了 + code-review 確認 → 完了報告
 
-### 2b. Notion-Sourced Content (.md / .en.md) は編集しない
+### 2b. 記事の原本は CMS に置く。リポジトリに記事ファイルはない
 
-`content/notion/**` (記事 .md / .en.md / propertyOutputs JSON) への編集 (Edit/Write 相当) は、Claude Code では `tools/protect-notion-content.sh` PreToolUse hook が自動ブロックする (`.claude/settings.json` で登録)。他のハーネスにはこのフックが無いので、自分で編集しないよう守れ。Notion 由来生成物の配置は以前 `src/content/post/notion/` だったが現在は `content/notion/` に移動済み (旧パスへ戻すレビュー指摘は方向逆転の誤認 — `content/notion/` が正しい現状)。原則:
+記事・翻訳・タグ・チャンネルの定義はCMSのContent API (`https://cms.lacolaco.dev`) から取る。リポジトリに記事のmarkdownや画像を置かない。
 
-- `.md` (Notion → notion-sync) の問題 → **Notion で修正依頼**。勝手に直さない
-- `.en.md` (auto-translate 生成) の問題 → `tools/auto-translate/` パイプライン (prompt / proofreader / validator) で対応
-- **`.en.md` は拡張子だけでは出自を判別できない**。Notion 上の en ページ (locale=en) も `<slug>.en.md` として sync される。判定は frontmatter の `auto_translated_from` (auto-translate 生成物) と `manifest.json` の `filePath` (notion-sync 由来)。`notion_url` は `buildEnFrontmatter` が ja から複製するので判定に使えない
-- **auto-translate のスコープは `content/notion/posts/` のみ**。直接執筆 (`content/posts/`) は対象外で、英訳が必要なら手書きで `<slug>.en.md` を置く (auto-translate は手動 en を `protect-manual` ロジックで上書きしない)
-- **sync-with-notion への force-push は sync workflow の正常動作**。「自分の修正が消された」と誤認して再 push せず、`origin/sync-with-notion` を fetch して**新しい真実として再観測**してから動く
-- **自動ワークフロー (auto-translate, sync-with-notion, deploy 等) を実行・待機した後は、次の行動の前に実際の状態を確認せよ**。ワークフロー成功 ≠ 手動対応が必要。content-only PR は ci.yml の auto-merge ゲートで自動マージされる (auto-translate PR は content-review なしで通る)。確認コマンド: `gh pr list --state merged --search "auto-translate" --limit 3` / `gh pr view <PR> --json state,mergedAt`。推測でリトライするな
+- 記事本文・フロントマター・画像の問題 → **CMS 側で直す**。このリポジトリには直す場所がない
+- 英語版はCMSに保存された翻訳。jaの記事に翻訳があれば`postsEn`に入る。英語で書いた記事 (locale=en) は翻訳なしでそのまま`postsEn`に入る
+- 取り下げた記事は、次のビルドで消える (ローダーは毎回ストアを空にして取り直す)
 
 ### 3. TDD is Mandatory
 Kent Beck style. Tests = spec. Fix implementation, not tests.
@@ -70,7 +67,7 @@ Kent Beck style. Tests = spec. Fix implementation, not tests.
 
 失敗例（#1367 Channel再設計）:
 - ❌ 自然言語の検証項目「Channelページに記事が表示されること」→ 昇格タグの除去漏れを検出できなかった
-- ❌ getTags()の戻り値をフィルタするテスト → 表示層のテストでありNotionデータの問題を検出できない
+- ❌ getTags()の戻り値をフィルタするテスト → 表示層のテストでありCMSデータの問題を検出できない
 - ✅ markdownのfrontmatterにAngularタグが存在しないことを検証するテスト → データ発生源で検証、表示フィルタでは通らない
 
 ---
@@ -78,37 +75,40 @@ Kent Beck style. Tests = spec. Fix implementation, not tests.
 ---
 
 ### Stack
-- Astro 7.x blog, Notion CMS, bilingual (ja/en)
+- Astro 7.x blog, CMS Content API (cms.lacolaco.dev), bilingual (ja/en)
 - Node.jsは.node-version、pnpmはpackage.jsonのpackageManagerに固定。TS strict
 - Astro 7.x+React, Tailwind 4.x
 - GCP: Cloud Run
-- Cloudflare: R2 (画像CDN), CDN (OG画像キャッシュ)
+- Cloudflare: Content API (cms.lacolaco.dev, Access保護), media.lacolaco.net (画像配信とリサイズ), CDN (OG画像キャッシュ)
 
 ### Commands
 ```
 pnpm dev          # dev server (USE THIS for iteration)
 pnpm build        # production build
+pnpm sync         # astro sync (記事を CMS から取り、astro:content の型を生成する。lint の前に必要)
 pnpm lint         # mandatory pre-commit
 pnpm format       # mandatory pre-commit
-pnpm test:tools   # all tests
+pnpm test         # tools + libs のテスト (CMS には繋がない)
+pnpm test:search-quality  # 検索の品質テスト (CMS から記事を取る)
+pnpm test:tools   # tools のテスト
 pnpm test:libs    # library tests
 ```
 
 ### Caveats
+- 記事は`astro sync`/`dev`/`build`の度にCMSから取る。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)。繋がらないと302を返され、ビルドは失敗する
 - `.astro/data-store.json`: Astroのコンテンツキャッシュ。remarkプラグイン等のビルドパイプライン変更時は削除してdevサーバーを再起動しないと反映されない
 
 ### Architecture
-- Content: Notion→notion-sync→content/notion/posts/*.md (**DO NOT EDIT**)。直接執筆は content/posts/*.md。
-- Collection: posts/postsEn は両ツリーを 1 collection に束ねる (src/content.config.ts, base='content')。slug 衝突は queryAvailablePosts が build 時に throw。
-- Images: public/images/{slug}/ → R2 CDN経由で配信 (**DO NOT EDIT**)
+- Content: CMS Content API → `src/libs/cms/`のローダー (`src/content.config.ts`)。`GET /content/posts`の記事と翻訳を`posts` (ja)/`postsEn` (en) に入れる。entry idは`article_id`。タグ・チャンネルの定義は`GET /content/properties` (`src/libs/post/properties.ts`、トップレベルawaitで1回取る)。
+- Images: 記事の画像は`https://media.lacolaco.net/...`のまま使い、`tools/rehype-image-cdn/`が`/cdn-cgi/image/`のsrcsetを付ける。寸法はローダーがmediaのwidth/heightをフロントマター (`cmsImages`) 経由でプラグインに渡す
 - Components: .astro (static) / .tsx (interactive)
-- i18n: `<slug>.md` (ja), `<slug>.en.md` (en)
+- i18n: `/posts/<slug>` (ja), `/posts/<slug>.en` (en)
 
 ### Key Directories
 - src/components/: UI components
 - src/libs/: internal libraries
 - src/pages/: routes, API, OG generation
-- tools/: build tools (notion-sync, remark-embed)
+- tools/: build tools (remark-embed, rehype-image-cdn, search-worker)
 
 ---
 ## Standard Procedures
@@ -271,32 +271,20 @@ Before implementing with external libraries:
 - Components: TTSControls.tsx, src/libs/tts/
 - Analytics: tts_start, tts_complete, tts_error
 
-### Auto-translate (ja → en)
-- `content/notion/posts/*.md` 変更時に auto-translate.yml が起動し、EN版を生成して固定ブランチ `auto-translate` に force-push
-- content-only PR は ci.yml の auto-merge ゲートで自動マージされる（条件は ci.yml 冒頭コメント参照）
-- **auto-translate PR に content-review は走らない**。翻訳ループ (`translator.ts`) が structure-validator + proofreader + retry を通し、恒久的に失敗した訳は書き出さず既存 `.en.md` を保持するため、CI 側の重複レビューを外している。auto-merge は content-review なしで成立する
-- 本文未変更でもフロントマター差分 (channels 等) があれば `frontmatter-only` で EN 版を更新する
-- **URL 置換後処理** (tools/auto-translate/url-replacer.ts): 翻訳後の en 本文の日本語向けURLを英語サイトのURLへ置換する (angular.jp→angular.dev、MDN /ja/→/en-US/)
-- 置換ルールの追加は `UrlReplacer` を 1 つ書いて `defaultUrlReplacers` に足す。ドメイン判定系 replacer のテストには大文字混在ドメインのケースを必ず含める (hostname は URL パースで小文字に正規化されるが、置換は原文文字列に対して行うため不整合が起きやすい)
-- 置換は決定的・冪等で、キャッシュヒット経路にも適用される。**ルール追加・変更時に PROMPT_VERSION を上げる必要はない** (LLM 再翻訳なしで既存 .en.md へ反映される)
-- **ja ソース側では置換しない**。en 出力への後処理のみ
-
 ### Search API (Cloudflare Workers)
 - `tools/search-worker/`: Worker `blog-search` + Durable Object (SQLite FTS5 trigram)。詳細は `tools/search-worker/README.md`
 - `GET /api/search?q=&locale=` は本番ルート `blog.lacolaco.net/api/search*` で Worker に向く。Cloud Run の他の `/api/*` には影響しない
 - 索引はデプロイのたびに全件入れ替える (ビルドの `dist/client/search-docs.json` を CI が送る)。PR は Workers Previews (`pr-<番号>`) で本番と別の索引を持つ
-- 品質は `tools/search-worker/search.spec.ts` (`pnpm test:tools`、ビルド不要) で検証する
+- 品質は`tools/search-worker/search.eval.ts` (`pnpm test:search-quality`、ビルド不要、CMSから記事を取る) で検証する
 - デプロイと Preview の操作は `wrangler` を使う (`cf` は Preview の削除ができず、直下に Astro があるこのリポジトリでは `astro build` を実行してしまう)
 
-### Image CDN (Cloudflare R2)
-- 画像はビルド時にR2 CDN URLに書き換え
-- tools/rehype-image-cdn/: 画像CDN URL変換・srcset/width/height付与rehypeプラグイン
-- tools/r2-sync/: R2へのアップロードスクリプト
-- 環境変数: IMAGE_CDN_BASE_URL
-- Dockerイメージから画像除外（.dockerignore）
+### Images (media.lacolaco.net)
+- 画像はCMSが`media.lacolaco.net`で配信する。ビルドはURLを書き換えず、`tools/rehype-image-cdn/`がpng/jpg/jpeg/webpに`/cdn-cgi/image/width=<w>,format=auto/`のsrcsetを付ける (gifは除く)
+- width/heightはCMSのmediaに記録された値だけを使う。片方でも欠けたら付けない
+- 環境変数`IMAGE_CDN_BASE_URL`は記事の画像には使わない (OG画像など他の用途だけ)
 
 ### Deployment
 - GCP Cloud Run via GitHub Actions
-- Production: main→deploy-production.yml
+- Production: mainのpushと、CMSの公開・取り下げが送る`repository_dispatch` (`cms_publish`) → deploy-production.yml
 - Preview: PR→deploy-preview.yml
-- 画像同期: sync-with-notion.yml→R2
+- CMSのサービストークン (`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`) は、CMSから取るステップ (build、lintのsync、検索品質テスト) のenvだけに渡す。installには渡さない
