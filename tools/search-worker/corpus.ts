@@ -1,21 +1,42 @@
-// 品質テスト用に、content/ の markdown からコーパスを作る (Node 専用)。
-// 本番の索引は Astro のコンテンツコレクション (queryAvailablePosts) から作るが、テストはビルドに依存させないため、
-// 同じ公開記事を markdown ファイルから直接読み、本番と同じ索引データに変換する。
+// Builds the quality-test corpus from the CMS Content API (Node only).
+// The production index comes from the content collections (queryAvailablePosts); the test must not depend on a build,
+// so it reads the same public posts straight from the API and converts them to the same index documents.
 import { isPast } from 'date-fns';
-import path from 'node:path';
+import { getCmsClient, type CmsPost, type CmsProperties } from '../../src/libs/cms/client.ts';
+import { PostFrontmatter } from '../../src/libs/post/schema.ts';
 import type { IndexDoc } from '../../src/libs/search/document.ts';
 import { buildIndexDoc } from '../../src/libs/search/index-doc.ts';
-import { listPostFiles, readPostFile } from '../post-file-reader/index.ts';
 
-const defaultContentRoot = path.resolve(import.meta.dirname, '../../content');
+type Source = { frontmatter: unknown; markdown: string };
 
-export function loadCorpus(contentRoot = defaultContentRoot): IndexDoc[] {
+function toDoc({ frontmatter, markdown }: Source, channelOrder: readonly string[]): IndexDoc | undefined {
+  // Astro's build fails on any post whose frontmatter does not validate, so validate before the publish check.
+  const data = PostFrontmatter.parse(frontmatter);
+  if (!data.published || !isPast(data.created_time)) return undefined;
+  return buildIndexDoc(
+    {
+      slug: data.slug,
+      locale: data.locale === 'en' ? 'en' : 'ja',
+      title: data.title,
+      createdTime: data.created_time,
+      channels: data.channels,
+      body: markdown.trim(),
+    },
+    channelOrder,
+  );
+}
+
+export async function loadCorpus(
+  fetchPosts: () => Promise<CmsPost[]> = () => getCmsClient().fetchPosts(),
+  fetchProperties: () => Promise<CmsProperties> = () => getCmsClient().fetchProperties(),
+): Promise<IndexDoc[]> {
   const docs: IndexDoc[] = [];
-  for (const file of listPostFiles(contentRoot)) {
-    // Astro のビルドは同じ glob の記事を1件でも検証できなければ失敗するため、公開判定より先に検証して止める。
-    const post = readPostFile(file);
-    if (!post.published || !isPast(post.createdTime)) continue;
-    docs.push(buildIndexDoc(post));
+  const channelOrder = (await fetchProperties()).channels.map((channel) => channel.name);
+  for (const post of await fetchPosts()) {
+    for (const source of [post, post.translation]) {
+      const doc = source && toDoc(source, channelOrder);
+      if (doc) docs.push(doc);
+    }
   }
   return docs;
 }

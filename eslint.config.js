@@ -53,7 +53,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tools/**/*.spec.ts'],
+    files: ['tools/**/*.spec.ts', 'tools/**/*.eval.ts'],
     extends: [tseslint.configs.recommendedTypeChecked],
     rules: {
       '@typescript-eslint/no-floating-promises': ['off'],
