@@ -15,8 +15,10 @@ resource "cloudflare_zero_trust_access_service_token" "blog_build" {
   duration   = "8760h"
 
   # time_rotating が置き換わる (= ローテーション期限を過ぎた) とトークンも作り直し、新しい期限を得る。
+  # 新しいトークンと secret を先に用意し、古いトークンの削除を最後にして、置き換え中のビルドを止めない。
   lifecycle {
-    replace_triggered_by = [time_rotating.blog_build_token]
+    replace_triggered_by  = [time_rotating.blog_build_token]
+    create_before_destroy = true
   }
 }
 
@@ -46,6 +48,17 @@ resource "github_actions_secret" "cms_access_client_secret" {
   repository      = var.github_repository
   secret_name     = "CMS_ACCESS_CLIENT_SECRET"
   plaintext_value = cloudflare_zero_trust_access_service_token.blog_build.client_secret
+}
+
+# apply を忘れてトークンが失効する前に、Cloudflare が期限の近いサービストークンをメールで知らせる。
+resource "cloudflare_notification_policy" "expiring_service_token" {
+  account_id = local.cloudflare_account_id
+  name       = "Expiring Access service tokens"
+  alert_type = "expiring_service_token_alert"
+  enabled    = true
+  mechanisms = {
+    email = [{ id = var.notification_email }]
+  }
 }
 
 output "access_policy_id" {

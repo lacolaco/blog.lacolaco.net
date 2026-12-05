@@ -12,3 +12,8 @@ variable "github_repository" {
   type        = string
   default     = "blog.lacolaco.net"
 }
+
+variable "notification_email" {
+  description = "サービストークンの期限が近いことを知らせる宛先。公開リポジトリに置かないため既定値を持たず、apply 時に TF_VAR_notification_email で渡す。"
+  type        = string
+}

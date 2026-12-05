@@ -12,8 +12,9 @@
 | `cloudflare_zero_trust_access_policy.blog_build` | 上のトークンだけを通す再利用可能なポリシー (`non_identity`) |
 | `github_actions_secret.cms_access_client_id` | `lacolaco/blog.lacolaco.net`の secret `CMS_ACCESS_CLIENT_ID` |
 | `github_actions_secret.cms_access_client_secret` | 同 secret `CMS_ACCESS_CLIENT_SECRET` |
+| `cloudflare_notification_policy.expiring_service_token` | 期限の近いサービストークンをメールで知らせる通知 |
 
-ビルドはこの2つのsecretを`CF-Access-Client-Id`と`CF-Access-Client-Secret`のヘッダーで送る。
+CMSから記事を取得するビルド (content loader) は、この2つのsecretを`CF-Access-Client-Id`と`CF-Access-Client-Secret`のヘッダーで送る。
 
 ## CMS の Access アプリケーションへの付与
 
@@ -24,6 +25,8 @@ CMSのAccessアプリケーション (`lacolaco-cms`、ドメイン`cms.lacolaco
 - サービストークンのヘッダーを付けた`GET https://cms.lacolaco.dev/content/posts`が200を返す。
 - ヘッダー無しの要求は、Accessのログインへの302を返す。
 
+この付与はコードで管理していない。アプリケーションのポリシーを`cf`で更新するときは、このポリシーを一覧に残す。外れると、ビルドはCMSから記事を取得できずに失敗する。
+
 ## apply の手順
 
 認証情報は、値をファイルに置かず環境変数で渡す。
@@ -32,6 +35,7 @@ CMSのAccessアプリケーション (`lacolaco-cms`、ドメイン`cms.lacolaco
 |---|---|---|
 | Cloudflare | `CLOUDFLARE_API_TOKEN` | `cf auth login`の OAuth トークン。スコープにサービストークンと Access ポリシーの書き込みを含むため、ダッシュボードで一時トークンを作らずに済む |
 | GitHub | `GITHUB_TOKEN` | `gh auth token` (`repo`スコープ) |
+| 通知 | `TF_VAR_notification_email` | 期限の通知の宛先。公開リポジトリに置かないため既定値を持たない |
 | GCS | `GOOGLE_CLOUD_QUOTA_PROJECT` | gcloud の ADC の quota project が別のプロジェクトのときだけ`blog-lacolaco-net` |
 
 ```bash
@@ -45,8 +49,9 @@ OAuthトークンは短時間で失効する。失効したら`cf auth whoami`�
 
 ## 有効期限とローテーション
 
-- サービストークンの有効期限は作成から1年である。`time_rotating.blog_build_token`が作成から300日で期限に達し、その後の最初の`plan`で置き換えが提案される。`replace_triggered_by`により、トークンも作り直されてGitHubのsecretも更新される。
+- サービストークンの有効期限は作成から1年である。`time_rotating.blog_build_token`が作成から300日で期限に達し、その後の最初の`plan`で置き換えが提案される。`replace_triggered_by`により、トークンも作り直されてGitHubのsecretも更新される。`create_before_destroy`により、新しいトークンとsecretを用意してから古いトークンを削除する。
 - 置き換えるとトークンのIDが変わり、ポリシーの`include`も更新される。ポリシーのIDは変わらないため、アプリケーションへの付与はやり直さなくてよい。
+- applyを忘れたまま期限が近づくと、`expiring_service_token_alert`の通知がメールで届く。
 - 手動で今すぐ更新するときは`terraform apply -replace=time_rotating.blog_build_token`を実行する。
 
 ## state を紛失したとき
