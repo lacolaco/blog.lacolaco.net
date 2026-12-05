@@ -59,4 +59,9 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': ['off'],
     },
   },
+  {
+    // テストの偽物 (fetch、ローダーの context) は Promise を返す契約だけを満たせばよく、await を要しない
+    files: ['src/**/*.spec.ts'],
+    rules: { '@typescript-eslint/require-await': 'off' },
+  },
 );

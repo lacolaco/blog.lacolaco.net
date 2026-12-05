@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { LoaderContext } from 'astro/loaders';
+import type { CmsPost } from './client';
+import { createPostLoaders } from './loader';
+import { MEDIA_FRONTMATTER_KEY } from './media-frontmatter';
+
+const media = (key: string, extra: Partial<CmsPost['media'][number]> = {}): CmsPost['media'][number] => ({
+  block_id: `block-${key}`,
+  bytes: 1,
+  content_type: 'image/png',
+  key,
+  kind: 'image',
+  url: `https://media.lacolaco.net/${key}`,
+  ...extra,
+});
+
+function post(articleId: string, slug: string, over: Partial<CmsPost> = {}): CmsPost {
+  return {
+    article_id: articleId,
+    revision: 1,
+    frontmatter: { slug, title: `${slug} ja`, locale: 'ja' },
+    markdown: `# ${slug}`,
+    media: [],
+    translation: null,
+    ...over,
+  };
+}
+
+const jaWithTranslation = post('a-ja-en', 'both', {
+  media: [media('x.png', { width: 640, height: 480 })],
+  translation: {
+    source_hash: 'h',
+    frontmatter: { slug: 'both', title: 'both en', locale: 'en', auto_translated_from: 'h' },
+    markdown: '# both en',
+  },
+});
+const jaOnly = post('a-ja', 'ja-only');
+const enOriginal = post('a-en', 'en-original', {
+  frontmatter: { slug: 'en-original', title: 'en original', locale: 'en' },
+  media: [media('y.png')],
+});
+
+interface Stored {
+  id: string;
+  data: Record<string, unknown>;
+  body?: string;
+  digest?: string;
+  rendered?: unknown;
+}
+
+function createContext() {
+  const entries = new Map<string, Stored>();
+  const renderMarkdown = vi.fn(async (content: string) => ({ html: `<rendered>${content}</rendered>` }));
+  const context = {
+    store: {
+      clear: () => entries.clear(),
+      set: (entry: Stored) => {
+        entries.set(entry.id, entry);
+        return true;
+      },
+      keys: () => [...entries.keys()],
+    },
+    parseData: async ({ data }: { data: Record<string, unknown> }) => data,
+    generateDigest: (value: unknown) => JSON.stringify(value),
+    renderMarkdown,
+  } as unknown as LoaderContext;
+  return { context, entries, renderMarkdown };
+}
+
+describe('createPostLoaders', () => {
+  it('ja のコレクションは ja の記事だけを article_id を id にして入れる', async () => {
+    const { ja } = createPostLoaders(async () => [jaWithTranslation, jaOnly, enOriginal]);
+    const { context, entries } = createContext();
+
+    await ja.load(context);
+
+    expect([...entries.keys()].sort()).toEqual(['a-ja', 'a-ja-en']);
+    expect(entries.get('a-ja')?.body).toBe('# ja-only');
+    expect(entries.get('a-ja')?.data.title).toBe('ja-only ja');
+  });
+
+  it('en のコレクションは en の原稿と、ja の記事の翻訳を入れる', async () => {
+    const { en } = createPostLoaders(async () => [jaWithTranslation, jaOnly, enOriginal]);
+    const { context, entries } = createContext();
+
+    await en.load(context);
+
+    expect([...entries.keys()].sort()).toEqual(['a-en', 'a-ja-en']);
+    expect(entries.get('a-ja-en')?.data.title).toBe('both en');
+    expect(entries.get('a-ja-en')?.body).toBe('# both en');
+  });
+
+  it('翻訳の本文も、ja の記事の画像の寸法を renderMarkdown に渡す', async () => {
+    const { en } = createPostLoaders(async () => [jaWithTranslation]);
+    const { context, renderMarkdown } = createContext();
+
+    await en.load(context);
+
+    const rendered = renderMarkdown.mock.calls[0][0];
+    expect(rendered).toContain(MEDIA_FRONTMATTER_KEY);
+    expect(rendered).toContain('https://media.lacolaco.net/x.png');
+    expect(rendered).toContain('# both en');
+    expect(rendered.startsWith('---\n')).toBe(true);
+  });
+
+  it('本文の先頭が水平線でも、本文と frontmatter が混ざらない', async () => {
+    const { ja } = createPostLoaders(async () => [post('a', 'hr', { markdown: '---\n\nbody' })]);
+    const { context, renderMarkdown } = createContext();
+
+    await ja.load(context);
+
+    expect(renderMarkdown.mock.calls[0][0].endsWith('---\n---\n\nbody')).toBe(true);
+  });
+
+  it('2 つのコレクションは同じ取得を共有し、次の読み込みでは取り直す', async () => {
+    let calls = 0;
+    const fetchPosts = vi.fn(async () => {
+      calls += 1;
+      return calls === 1 ? [jaOnly, enOriginal] : [enOriginal];
+    });
+    const { ja, en } = createPostLoaders(fetchPosts);
+    const first = createContext();
+    const firstEn = createContext();
+
+    await Promise.all([ja.load(first.context), en.load(firstEn.context)]);
+    expect(fetchPosts).toHaveBeenCalledTimes(1);
+
+    // CMS で取り下げられた記事は、次の読み込みで消える
+    const second = createContext();
+    second.entries.set('a-ja', { id: 'a-ja', data: {} });
+    await ja.load(second.context);
+    expect(fetchPosts).toHaveBeenCalledTimes(2);
+    expect([...second.entries.keys()]).toEqual([]);
+  });
+
+  it('取得に失敗したら読み込みも失敗する', async () => {
+    const { ja } = createPostLoaders(async () => {
+      throw new Error('CMS down');
+    });
+    const { context } = createContext();
+
+    await expect(ja.load(context)).rejects.toThrow('CMS down');
+  });
+});
