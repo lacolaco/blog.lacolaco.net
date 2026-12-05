@@ -8,7 +8,7 @@ const posts = [
   { collection: 'posts', data: { slug: 'japanese-only', title: '日本語のみ', created_time: new Date('2024-01-01') } },
 ];
 
-vi.mock('@lib/query', () => ({ queryAvailablePosts: () => Promise.resolve(posts) }));
+vi.mock('../query/posts', () => ({ queryAvailablePosts: () => Promise.resolve(posts) }));
 vi.mock('./generate', () => ({
   generateOgImage: vi.fn(() => Promise.resolve(Buffer.from('png'))),
 }));
