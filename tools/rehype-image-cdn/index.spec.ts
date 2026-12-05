@@ -46,6 +46,14 @@ describe('rehypeImageCdn', () => {
       assert.ok(output.includes('decoding="async"'));
     });
 
+    test('src と media の URL でパーセントエンコードが違っても寸法を引ける', async () => {
+      const raw = `${ORIGIN}/日本 語.png`;
+      const encoded = `${ORIGIN}/%E6%97%A5%E6%9C%AC%20%E8%AA%9E.png`;
+      const output = await processHtml(`<img src="${raw}" alt="a">`, [{ url: encoded, width: 640, height: 480 }]);
+      assert.ok(output.includes('width="640"'));
+      assert.ok(output.includes('height="480"'));
+    });
+
     test('media の一覧が空でも変換できる', async () => {
       const output = await processHtml(`<img src="${PNG}" alt="a">`);
       assert.ok(output.includes('/cdn-cgi/image/width=480,format=auto/aaa.png 480w'));
