@@ -1,59 +1,71 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import type { CmsPost } from '../../src/libs/cms/client.ts';
 import { loadCorpus } from './corpus.ts';
 
-describe('loadCorpus', () => {
-  // Astro のビルドは同じ glob の記事を1件でも検証できなければ失敗する。品質テストも同じ記事で止める
-  it('frontmatter の不備をパスと理由付きの誤りにする', (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'search-corpus-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const posts = join(root, 'posts');
-    mkdirSync(posts);
-    const broken = join(posts, 'a.md');
-    writeFileSync(broken, '---\n\n---\n');
-    assert.throws(
-      () => loadCorpus(root),
-      (error: Error) => /frontmatter/.test(error.message) && error.message.includes(broken),
-    );
+function post(frontmatter: Record<string, unknown>, translation: CmsPost['translation'] = null): CmsPost {
+  return {
+    article_id: 'id',
+    revision: 1,
+    frontmatter: { title: 'Title', tags: [], last_edited_time: '2024-01-01', ...frontmatter } as CmsPost['frontmatter'],
+    markdown: '# Body\n\n',
+    media: [],
+    translation,
+  };
+}
+
+const properties = () =>
+  Promise.resolve({
+    tags: [],
+    channels: ['Code', 'Angular'].map((name) => ({ id: name, name, color: 'gray', description: null })),
   });
 
-  it('本番と同じく公開日を過ぎた公開記事だけを frontmatter の slug で索引に入れる', (t) => {
-    const root = mkdtempSync(join(tmpdir(), 'search-corpus-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    for (const [name, slug, published, created] of [
-      ['notion/posts/source.md', 'public-ja', true, '2024-01-01T15:00:00Z'],
-      ['posts/sub/source.en.md', 'public-en', true, '2024-01-01T14:59:59Z'],
-      ['posts/draft.md', 'draft', false, '2024-01-01'],
-      ['posts/scheduled.md', 'scheduled', true, '2999-01-01'],
-      ['notion/posts/sub/ignored.md', 'ignored', true, '2024-01-01'],
-    ] as const) {
-      const file = join(root, name);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(
-        file,
-        `---\nslug: ${slug}\ntitle: Title\npublished: ${published}\ncreated_time: ${created}\nchannels: [Angular, Code]\n---\n# Body\n`,
-      );
-    }
-    assert.deepEqual(loadCorpus(root), [
-      {
-        slug: 'public-ja',
-        locale: 'ja',
-        title: 'Title',
-        date: '2024-01-02',
-        channels: ['Code', 'Angular'],
-        body: 'Body',
-      },
-      {
-        slug: 'public-en',
-        locale: 'en',
-        title: 'Title',
-        date: '2024-01-01',
-        channels: ['Code', 'Angular'],
-        body: 'Body',
-      },
-    ]);
+describe('loadCorpus', () => {
+  // Astro のビルドは記事を1件でも検証できなければ失敗する。品質テストも同じ記事で止める
+  it('frontmatter の不備は誤りにする', async () => {
+    await assert.rejects(() => loadCorpus(() => Promise.resolve([post({ locale: 'ja' })]), properties));
+  });
+
+  it('本番と同じく公開日を過ぎた公開記事だけを slug で索引に入れ、翻訳は en の文書にする', async () => {
+    const docs = await loadCorpus(
+      () =>
+        Promise.resolve([
+          post(
+            {
+              slug: 'public-ja',
+              published: true,
+              created_time: '2024-01-01T15:00:00Z',
+              channels: ['Angular', 'Code'],
+              locale: 'ja',
+            },
+            {
+              source_hash: 'h',
+              frontmatter: {
+                title: 'En',
+                slug: 'public-ja',
+                published: true,
+                created_time: '2024-01-01T15:00:00Z',
+                tags: [],
+                last_edited_time: '2024-01-01',
+                locale: 'en',
+              },
+              markdown: 'English\n',
+            },
+          ),
+          post({ slug: 'public-en', published: true, created_time: '2024-01-01T14:59:59Z', locale: 'en' }),
+          post({ slug: 'draft', published: false, created_time: '2024-01-01', locale: 'ja' }),
+          post({ slug: 'scheduled', published: true, created_time: '2999-01-01', locale: 'ja' }),
+        ]),
+      properties,
+    );
+    assert.deepEqual(
+      docs.map((d) => [d.slug, d.locale, d.title, d.date, d.body]),
+      [
+        ['public-ja', 'ja', 'Title', '2024-01-02', 'Body'],
+        ['public-ja', 'en', 'En', '2024-01-02', 'English'],
+        ['public-en', 'en', 'Title', '2024-01-01', 'Body'],
+      ],
+    );
+    assert.deepEqual(docs[0].channels, ['Code', 'Angular']);
   });
 });

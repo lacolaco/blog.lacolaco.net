@@ -1,5 +1,6 @@
 import { queryAvailablePosts } from '@lib/query';
 import { getPostIdentity } from '../libs/post/identity';
+import { channels } from '../libs/post/properties';
 import { buildIndexDoc } from '../libs/search/index-doc';
 
 // サイト内検索 API (tools/search-worker) の索引に入れる記事データ。出力先は SEARCH_INDEX_PATH と一致させる。
@@ -8,14 +9,18 @@ import { buildIndexDoc } from '../libs/search/index-doc';
 // このファイルは検索 Worker への入力であり、サイトの配信物ではない (.dockerignore で Docker イメージから除く)。
 export async function GET() {
   const posts = await queryAvailablePosts();
+  const channelOrder = channels.map((channel) => channel.name);
   const docs = posts.map((post) =>
-    buildIndexDoc({
-      ...getPostIdentity(post),
-      title: post.data.title,
-      createdTime: post.data.created_time,
-      channels: post.data.channels,
-      body: post.body,
-    }),
+    buildIndexDoc(
+      {
+        ...getPostIdentity(post),
+        title: post.data.title,
+        createdTime: post.data.created_time,
+        channels: post.data.channels,
+        body: post.body,
+      },
+      channelOrder,
+    ),
   );
   return Response.json(docs);
 }

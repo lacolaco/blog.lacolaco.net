@@ -18,12 +18,13 @@
     "auto-translate": "tsx --env-file .env tools/auto-translate/main.ts",
     "og-image-sync": "tsx tools/og-image-sync/main.ts",
     "test:tools": "tsx --test --test-reporter spec tools/**/*.spec.ts",
+    "test:search-quality": "tsx --test --test-reporter spec tools/search-worker/search.eval.ts",
     "test:remark-embed": "tsx --test --test-reporter spec tools/remark-embed/**/*.spec.ts",
     "test:libs": "vitest run",
     "test": "pnpm test:tools && pnpm test:libs",
     "lint": "eslint .",
     "prepare": "husky",
-    "postinstall": "astro sync"
+    "sync": "astro sync"
   },
   "packageManager": "pnpm@12.24.0",
   "dependencies": {
