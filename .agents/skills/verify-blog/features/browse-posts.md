@@ -25,7 +25,7 @@
 Preconditions:
 
 - `$S doctor $R`の全行が`ok`。`source "$R/state/env"`済み。
-- 日英の両方がある公開済みの記事`angular-error-boundary` (題「Angular: Error Boundary解説」、英語版「Angular: Error Boundary Explained」) が`content/notion/posts/`にある。
+- 日英の両方がある公開済みの記事`angular-error-boundary` (題「Angular: Error Boundary解説」、英語版「Angular: Error Boundary Explained」) がCMSにあり、devサーバーが`astro sync`の度にContent APIから取る (ローカルはWARP接続が必要)。
 - `E=$R/evidence/browse && mkdir -p $E`。
 
 - **トップ。** `$S browser $R navigate_page 1 --url "$SITE_URL/"`、`$S browser $R take_snapshot 1`。`main`の中に日付の文字列と記事の題のリンク (`url=".../posts/<slug>"`) が新しい順に並ぶ。
@@ -38,9 +38,9 @@ Preconditions:
 ## Gotchas
 
 - devサーバーは下書きも一覧に出す (`import.meta.env.MODE`がproductionでないため)。本番に出ない記事が見えても不具合ではない。
-- 英語版の無い記事では`Read in English`のリンクは出ない。`/posts/<slug>.en`は404になる。英語版があるかは`content/notion/posts/<slug>.en.md`の有無で確かめる。
+- 英語版の無い記事では`Read in English`のリンクは出ない。`/posts/<slug>.en`は404になる。英語版があるかはCMSの記事に翻訳があるか、または`/posts/<slug>.en`が200を返すかで確かめる。
 - 英語の記事は英語のトップを持たない。英語の一覧は`/index.en.xml` (フィード) だけである。
 - 一覧の先頭の記事と件数は記事の追加で変わる。特定の公開済みの記事で判定する。
 - 記事のページの`button "いいね (0)"`は、ローカルではAPIが500を返すので数が0のままである ([likes.md](./likes.md))。
-- 画像は`IMAGE_CDN_BASE_URL`が無いので、R2ではなくdevサーバーの`public/images/`から出る。CDNの変換を確かめる手段にはならない。
+- 画像はCMSが`https://media.lacolaco.net/...`で配信する。devサーバーでも同じURLを参照し、`/cdn-cgi/image/`の変換が有効かは`media.lacolaco.net`のゾーン側で決まる。
 - 初めて開くページはコンパイルで数秒かかる。`navigate_page`の完了を待ってからsnapshotを取る。
