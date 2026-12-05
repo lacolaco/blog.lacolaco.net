@@ -103,6 +103,15 @@ describe('createPostLoaders', () => {
     expect(rendered.startsWith('---\n')).toBe(true);
   });
 
+  it('本文の前後の空白を落として body にする (従来の .md の読み込みと同じ)', async () => {
+    const { ja } = createPostLoaders(() => Promise.resolve([post('a', 'trim', { markdown: '\n本文\n\n' })]));
+    const { context, entries } = createContext();
+
+    await ja.load(context);
+
+    expect(entries.get('a')?.body).toBe('本文');
+  });
+
   it('本文の先頭が水平線でも、本文と frontmatter が混ざらない', async () => {
     const { ja } = createPostLoaders(async () => [post('a', 'hr', { markdown: '---\n\nbody' })]);
     const { context, renderMarkdown } = createContext();
