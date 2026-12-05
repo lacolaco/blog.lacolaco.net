@@ -18,13 +18,18 @@ function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
   const entries: SourceEntry[] = [];
   for (const post of posts) {
     if (post.frontmatter.locale === locale) {
-      entries.push({ id: post.article_id, frontmatter: post.frontmatter, markdown: post.markdown, media: post.media });
+      entries.push({
+        id: post.article_id,
+        frontmatter: post.frontmatter,
+        markdown: post.markdown.trim(),
+        media: post.media,
+      });
     }
     if (locale === 'en' && post.translation) {
       entries.push({
         id: post.article_id,
         frontmatter: post.translation.frontmatter,
-        markdown: post.translation.markdown,
+        markdown: post.translation.markdown.trim(),
         media: post.media,
       });
     }

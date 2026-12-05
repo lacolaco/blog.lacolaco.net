@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { queryAdjacentPosts, attachTranslations, buildListPagePosts } from './posts';
+import { queryAdjacentPosts, attachTranslations, buildListPagePosts, sortNewestFirst } from './posts';
 import { assertUniqueSlugs, deduplicatePosts, getPostIdentity } from '../post/identity';
 import type { CollectionEntry } from 'astro:content';
 
@@ -29,6 +29,21 @@ function createMockEnPost(slug: string, createdTime: Date): CollectionEntry<'pos
     data: { ...data, ...getPostIdentity({ collection, data }), title: `${data.title} (EN)` },
   };
 }
+
+describe('sortNewestFirst', () => {
+  it('新しい順に並べ、同じ時刻の記事は取得順に依らず slug の昇順にする', () => {
+    const sameTime = new Date('2023-01-02');
+    const posts = [
+      createMockPost('b', sameTime),
+      createMockPost('old', new Date('2023-01-01')),
+      createMockPost('a', sameTime),
+      createMockPost('new', new Date('2023-01-03')),
+    ];
+
+    expect(sortNewestFirst(posts).map((post) => post.data.slug)).toEqual(['new', 'a', 'b', 'old']);
+    expect(sortNewestFirst([...posts].reverse()).map((post) => post.data.slug)).toEqual(['new', 'a', 'b', 'old']);
+  });
+});
 
 describe('queryAdjacentPosts', () => {
   it('時系列順に前後の記事を正しく取得できる', () => {

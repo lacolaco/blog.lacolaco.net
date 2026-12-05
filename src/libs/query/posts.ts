@@ -8,6 +8,15 @@ import {
   postsForLocale,
 } from '../post/identity';
 
+// 同じ時刻の記事の順序は CMS の応答順に任せず、slug で決める。前後記事のリンクがビルドごとに入れ替わらないようにする
+export function sortNewestFirst<P extends CollectionEntry<'posts' | 'postsEn'>>(posts: readonly P[]): P[] {
+  return [...posts].sort(
+    (a, b) =>
+      compareDesc(a.data.created_time, b.data.created_time) ||
+      (a.data.slug < b.data.slug ? -1 : a.data.slug > b.data.slug ? 1 : 0),
+  );
+}
+
 export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'posts' | 'postsEn'>>> {
   const posts = await getCollection('posts');
   const postsEn = await getCollection('postsEn');
@@ -24,7 +33,7 @@ export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'post
 
   // production では publish 集合のみを返し、dev では draft を含む全件を返す。
   const availablePosts = import.meta.env.MODE === 'production' ? publishedPosts : allPosts;
-  return availablePosts.sort((a, b) => compareDesc(a.data.created_time, b.data.created_time));
+  return sortNewestFirst(availablePosts);
 }
 
 /**
