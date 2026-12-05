@@ -7,8 +7,6 @@ on:
     paths:
       # Source code and components
       - 'src/**'
-      # Content updates (Notion 由来生成物 + 直接執筆)
-      - 'content/**'
       # Configuration files
       - 'astro.config.ts'
       - 'tailwind.config.js'
@@ -89,6 +87,8 @@ jobs:
         # install step にも env を渡す。build step にだけ渡すと cache 済みの生パスがそのまま prerender に流れる
         env:
           IMAGE_CDN_BASE_URL: ${{ vars.IMAGE_CDN_BASE_URL }}
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
       # 検索 API の Preview (PR ごとに隔離された Worker)。Durable Object の名前空間とストレージは
       # Preview ごとに自動で別になり、本番の索引と混ざらない。Preview URL をビルドへ渡すため、ビルドより前に作る
@@ -118,6 +118,8 @@ jobs:
         run: pnpm run build
         env:
           IMAGE_CDN_BASE_URL: ${{ vars.IMAGE_CDN_BASE_URL }}
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
           # プレビューのサイトが呼ぶ検索 API。Preview の Worker は別オリジンなので、その Worker が CORS で許可する
           PUBLIC_SEARCH_API_URL: ${{ steps.search-preview-url.outputs.url }}
 
