@@ -68,6 +68,23 @@ function createContext() {
 }
 
 describe('createPostLoaders', () => {
+  it('英語の原稿に翻訳が付いていても、en のコレクションには原稿の 1 件だけを入れる', async () => {
+    const enWithStrayTranslation = post('a-en-t', 'en-t', {
+      frontmatter: { slug: 'en-t', title: 'original en', locale: 'en' },
+      translation: {
+        source_hash: 'h',
+        frontmatter: { slug: 'en-t', title: 'stray translation', locale: 'en' },
+        markdown: '# stray',
+      },
+    });
+    const { en } = createPostLoaders(async () => [enWithStrayTranslation]);
+    const { context, entries } = createContext();
+
+    await en.load(context);
+
+    expect(entries.get('a-en-t')?.data.title).toBe('original en');
+  });
+
   it('ja のコレクションは ja の記事だけを article_id を id にして入れる', async () => {
     const { ja } = createPostLoaders(async () => [jaWithTranslation, jaOnly, enOriginal]);
     const { context, entries } = createContext();

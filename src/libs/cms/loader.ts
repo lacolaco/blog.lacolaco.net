@@ -25,7 +25,7 @@ function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
         media: post.media,
       });
     }
-    if (locale === 'en' && post.translation) {
+    if (locale === 'en' && post.frontmatter.locale === 'ja' && post.translation) {
       entries.push({
         id: post.article_id,
         frontmatter: post.translation.frontmatter,
