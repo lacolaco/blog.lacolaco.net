@@ -1,7 +1,7 @@
-import channelDefinitions from '../../../content/notion/channels.json';
+import { channels } from './properties';
 
 export function orderPostChannels(postChannels: readonly string[] = []): string[] {
-  const order = channelDefinitions.map((channel) => channel.name);
+  const order = channels.map((channel) => channel.name);
   return [...postChannels].sort((a, b) => {
     const indexA = order.indexOf(a);
     const indexB = order.indexOf(b);
