@@ -4,6 +4,7 @@
 
 - `infra/terraform/`: GCP のリソース。CI が apply する (`infra/terraform/README.md`)。
 - `infra/terraform-credentials/`: 検索 API の CI が使う Cloudflare のトークンと GitHub Actions の secret。ローカルだけで apply する (`infra/terraform-credentials/README.md`)。
+- `infra/terraform-cms-access/`: ビルドがCMSのContent APIに到達するためのCloudflare AccessのサービストークンとGitHub Actionsのsecret。ログイン済みの`cf` CLIのOAuthトークンでローカルだけでapplyする (`infra/terraform-cms-access/README.md`)。
 - `infra/terraform-logpush/`: 検索ログの Logpush ジョブ。トークンを持たず、ログイン済みの `cf` CLI でローカルだけで apply する (`infra/terraform-logpush/README.md`)。
 
 ## 検索ログの経路
