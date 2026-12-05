@@ -45,16 +45,14 @@ describe('post identity', () => {
     const en = entry('postsEn', 'shared');
     const enOnly = entry('postsEn', 'en-only');
     const ja = entry('posts', 'shared');
-    const draft = entry('posts', 'shared', 'posts/draft.md');
+    const draft = entry('posts', 'shared', 'article-draft');
     expect(deduplicatePosts([en, enOnly, ja, draft])).toEqual([ja, enOnly]);
   });
 
   it.each(['posts', 'postsEn'] as const)('rejects collisions in %s and names both entries', (collection) => {
-    const first = entry(collection, 'shared', 'notion/posts/first.md');
-    const second = entry(collection, 'shared', 'posts/second.md');
-    expect(() => assertUniqueSlugs([first, second])).toThrow(
-      /shared[\s\S]*notion\/posts\/first\.md[\s\S]*posts\/second\.md/,
-    );
+    const first = entry(collection, 'shared', 'article-first');
+    const second = entry(collection, 'shared', 'article-second');
+    expect(() => assertUniqueSlugs([first, second])).toThrow(/shared[\s\S]*article-first[\s\S]*article-second/);
   });
 
   it('allows the same slug across locales', () => {

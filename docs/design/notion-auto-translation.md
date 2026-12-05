@@ -1,5 +1,7 @@
 # Auto Translation 機能設計書
 
+> 状態: CMS (Content API) への移行で置き換え済み。翻訳は CMS が持ち、このリポジトリは Content API から取る。この設計の自動翻訳パイプライン (`tools/auto-translate`) と Notion 同期は削除された。
+
 ## 概要
 
 Notion 側で `auto_translate` フラグを立てた ja 記事を AI 翻訳して `<slug>.en.md` を自動生成する。手動で en ページを別途作る運用を不要にする。

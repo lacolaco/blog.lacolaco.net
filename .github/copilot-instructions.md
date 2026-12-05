@@ -2,12 +2,12 @@
 
 ## Project Overview
 - Personal blog built with Astro 4.x, React 18.x, and Tailwind CSS 3.x
-- Content from Notion via custom transformation pipeline
+- Posts, translations, tags and channels come from the CMS Content API (`https://cms.lacolaco.dev`) at build time
 - Supports Japanese (default) and English locales via Astro i18n
 - TypeScript with Zod for schema validation, pnpm package manager
 
 ## Key Boundaries
-- DO NOT modify content files in `content/notion/**` - these are auto-generated
+- The repository holds no post files or images; fix post body, frontmatter and image problems in the CMS
 - Application code is editable (components, utilities, styles)
 - Only suggest Astro components (.astro) when no client interactivity needed
 - React components (.tsx) should be used only when client-side interactivity is required
@@ -28,12 +28,10 @@
   - `layouts/*.astro` - Page layouts
   - `pages/*.astro|*.ts` - Routes and endpoints
   - `libs/*.ts` - Shared utilities
-- `content/`
-  - `notion/posts/*.md` - DO NOT EDIT (Notion sync output)
-  - `notion/{tags,channels}.json` - DO NOT EDIT (Notion propertyOutputs)
-  - `posts/*.md` - direct-write articles (editable)
-- `tools/auto-translate/*.ts` - ja→en translation pipeline
-- Notion sync itself lives in the external `lacolaco/blog-contents` repo and writes to `content/notion/` via cross-repo PR (no local sync command)
+- `src/libs/cms/` - CMS client and the Astro content loader (`src/content.config.ts` registers `posts` (ja) and `postsEn` (en); entry id is the CMS `article_id`)
+- `src/libs/post/properties.ts` - tag and channel definitions from `GET /content/properties`
+- `tools/rehype-image-cdn/` - adds `/cdn-cgi/image/` srcset to images served from `media.lacolaco.net`
+- English versions are translations stored in the CMS; there is no translation pipeline in this repository
 
 ## i18n Implementation
 - Files follow `src/pages/[locale]/path.astro` pattern
@@ -48,7 +46,7 @@
 
 ## Commands & Verification
 - Development: `pnpm run dev`
-- Translation: `pnpm run auto-translate` (runs ja→en for newly synced ja .md)
+- Posts are fetched from the CMS on every `astro sync`/`dev`/`build`; locally WARP must be connected to the Zero Trust organization, CI uses `CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`
 - Always test changes with appropriate command
 
 ## Git Commit

@@ -3,6 +3,9 @@ name: deploy-production
 on:
   push:
     branches: [main]
+  # CMS で記事を公開・更新・取り下げたときに、CMS がこのイベントでサイトを再ビルドさせる
+  repository_dispatch:
+    types: [cms_publish]
   workflow_dispatch:
 
 concurrency:
@@ -39,15 +42,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        # postinstall の `astro sync` が content-layer cache を生成する時点で IMAGE_CDN_BASE_URL を評価するため
-        # install step にも env を渡す。build step にだけ渡すと cache 済みの生パスがそのまま prerender に流れる
-        env:
-          IMAGE_CDN_BASE_URL: ${{ vars.IMAGE_CDN_BASE_URL }}
 
       - name: Build
         run: pnpm run build
         env:
           IMAGE_CDN_BASE_URL: ${{ vars.IMAGE_CDN_BASE_URL }}
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
       # --- Infra deploy (前段: 失敗時にCloud Runデプロイをブロックし split failure を回避) ---
 
