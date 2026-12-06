@@ -53,19 +53,19 @@ Worker 側の secret (本番と Preview) への `SEARCH_ADMIN_TOKEN` の反映�
 
 | 種別 | 名前 | 追えない理由 | 参照するワークフロー |
 |---|---|---|---|
-| secret | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code の OAuth トークン。Terraform のリソースにない | `claude.yml`、`ci.yml`、`code-review.yml` |
+| secret | `ANTHROPIC_API_KEY` | Anthropic の API キー。Terraform のリソースにない | `claude.yml`、`ci.yml`、`code-review.yml` |
 | secret | `GEMINI_API_KEY` | Gemini の API キー。Terraform のリソースにない | `auto-translate.yml` |
 | secret | `WORKER_APP_ID` | GitHub App (アプリ ID) の設定値。アプリはダッシュボードで作る | `auto-translate.yml`、`ci.yml`、`trigger-sync-from-pr-comment.yml` |
 | secret | `WORKER_APP_PRIVATE_KEY` | 同アプリの秘密鍵。ダッシュボードで発行する | 同上 |
 | secret | `NOTION_AUTH_TOKEN` | Notion のインテグレーションのトークン | 参照なし |
 | secret | `NOTION_DATABASE_ID` | 秘密でない ID。どのワークフローも参照せず、取り込まずに削除を検討する候補 | 参照なし |
-| secret | `ANTHROPIC_API_KEY` | Anthropic の API キー | 参照なし |
+| secret | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code の OAuth トークン | 参照なし |
 | secret | `R2_ACCESS_KEY_ID` | Cloudflare R2 の API トークンから得るキー | 参照なし |
 | secret | `R2_SECRET_ACCESS_KEY` | 同上 | 参照なし |
 | secret | `R2_BUCKET_NAME` | 秘密でないバケット名。どのワークフローも参照せず、取り込まずに削除を検討する候補 | 参照なし |
 
 - `R2_*` と `NOTION_*` は `tools/` のローカル実行 (`tools/env.d.ts`、`.env.example`) が環境変数で読むが、`main` のワークフローは参照しない。
-- `NOTION_AUTH_TOKEN`、`ANTHROPIC_API_KEY`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` も参照するワークフローが無く、削除を別項目で検討する。
+- `NOTION_AUTH_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` も参照するワークフローが無く、削除を別項目で検討する。
 
 ## 有効期限とローテーション
 
