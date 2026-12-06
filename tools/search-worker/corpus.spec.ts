@@ -7,7 +7,12 @@ function post(frontmatter: Record<string, unknown>, translation: CmsPost['transl
   return {
     article_id: 'id',
     revision: 1,
-    frontmatter: { title: 'Title', tags: [], last_edited_time: '2024-01-01', ...frontmatter } as CmsPost['frontmatter'],
+    frontmatter: {
+      title: 'Title',
+      tags: [],
+      last_edited_time: '2024-01-01',
+      ...frontmatter,
+    } as unknown as CmsPost['frontmatter'],
     markdown: '# Body\n\n',
     media: [],
     translation,
