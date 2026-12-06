@@ -1,0 +1,20 @@
+name: tmp-key-check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the Messages API with ANTHROPIC_API_KEY
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          test -n "$KEY" || { echo "secret is empty"; exit 1; }
+          curl -sS -o resp.json -w '%{http_code}\n' https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+            -d '{"model":"claude-haiku-5-5","max_tokens":5,"messages":[{"role":"user","content":"ping"}]}' | tee code.txt
+          jq '{type, error, model, usage}' resp.json
+          grep -q '^200$' code.txt
