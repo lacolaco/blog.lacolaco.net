@@ -253,7 +253,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       satori:
         specifier: ^0.64.0
-        version: 0.64.2
+        version: 0.64.3
       unist-util-visit:
         specifier: ^5.0.0
         version: 5.2.0
@@ -4157,8 +4157,8 @@ packages:
     engines: {node: '>=20.19.0'}
     hasBin: true
 
-  satori@0.64.2:
-    resolution: {integrity: sha512-UQIozeBEIboN9CprknL9D4yIM0eS4NBPDZZsxUp5SZSZR5EIpL4TX1fmb61PB0V0e2oEvLAFbkP/+vz+gY9+1A==}
+  satori@0.64.3:
+    resolution: {integrity: sha512-OLllvoVcDUU2YGZHS9aiwxaj2o6Ebu/ndDNeZ7JenjtybGfqx/WdpyA87YteID7Jh23DIosdvwwCdRq7PDGjww==}
     engines: {node: '>=16'}
 
   satteri@0.11.6:
@@ -8940,7 +8940,7 @@ snapshots:
     optionalDependencies:
       '@parcel/watcher': 2.5.0
 
-  satori@0.64.2:
+  satori@0.64.3:
     dependencies:
       '@shuding/opentype.js': 1.4.0-beta.0
       css-background-parser: 0.1.0
