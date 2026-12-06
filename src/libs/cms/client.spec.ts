@@ -66,7 +66,7 @@ describe('createCmsClient', () => {
     );
     const client = createCmsClient({ fetch: fetchMock, env: {} });
 
-    await expect(client.fetchPosts()).rejects.toThrow(/302.*Access.*WARP.*CMS_ACCESS_CLIENT_ID/s);
+    await expect(client.fetchPosts()).rejects.toThrow(/302.*Access.*WARP.*access-reauth.*CMS_ACCESS_CLIENT_ID/s);
   });
 
   it('200 以外は失敗する', async () => {

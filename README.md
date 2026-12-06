@@ -12,7 +12,7 @@ pnpm dev
 
 The CMS is behind Cloudflare Access.
 
-- Local: connect WARP to the Zero Trust organization. No API token or password is needed.
+- Local: connect WARP to the Zero Trust organization. No API token or password is needed. The WARP session for Access lasts 24 hours; when the CMS answers 302, run `warp-cli debug access-reauth` and sign in again.
 - CI: set `CMS_ACCESS_CLIENT_ID` and `CMS_ACCESS_CLIENT_SECRET` (an Access service token) only on the steps that run `astro build` or `astro sync`.
 
 Without access the API answers 302 and the build fails with a message saying so.

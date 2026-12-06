@@ -95,7 +95,7 @@ pnpm test:libs    # library tests
 ```
 
 ### Caveats
-- 記事は`astro sync`/`dev`/`build`の度にCMSから取る。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)。繋がらないと302を返され、ビルドは失敗する
+- 記事は`astro sync`/`dev`/`build`の度にCMSから取る。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。WARPのAccessのセッションは24時間で切れ、切れると302になるので`warp-cli debug access-reauth`で認証し直す。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)。繋がらないと302を返され、ビルドは失敗する
 - `.astro/data-store.json`: Astroのコンテンツキャッシュ。remarkプラグイン等のビルドパイプライン変更時は削除してdevサーバーを再起動しないと反映されない
 
 ### Architecture

@@ -63,7 +63,7 @@ export function createCmsClient({ fetch: fetchImpl = fetch, env = process.env }:
     if (response.status !== 200) {
       const hint =
         response.status === 302 || response.status === 401 || response.status === 403
-          ? ' Cloudflare Access に拒否された。ローカルでは WARP を Zero Trust 組織に接続し、CI では CMS_ACCESS_CLIENT_ID / CMS_ACCESS_CLIENT_SECRET を設定する'
+          ? ' Cloudflare Access に拒否された。ローカルでは WARP を Zero Trust 組織に接続し、セッションが切れていれば warp-cli debug access-reauth で認証し直す。CI では CMS_ACCESS_CLIENT_ID / CMS_ACCESS_CLIENT_SECRET を設定する'
           : '';
       throw new Error(`CMS Content API の取得に失敗した: GET ${url} は ${response.status} を返した。${hint}`);
     }
