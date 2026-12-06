@@ -35,16 +35,17 @@ resource "cloudflare_zero_trust_access_policy" "blog_build" {
   ]
 }
 
+# integrations/github 6.13.0 のスキーマでは plaintext_value が非推奨で、value がその後継である。
 resource "github_actions_secret" "cms_access_client_id" {
-  repository      = var.github_repository
-  secret_name     = "CMS_ACCESS_CLIENT_ID"
-  plaintext_value = cloudflare_zero_trust_access_service_token.blog_build.client_id
+  repository  = var.github_repository
+  secret_name = "CMS_ACCESS_CLIENT_ID"
+  value       = cloudflare_zero_trust_access_service_token.blog_build.client_id
 }
 
 resource "github_actions_secret" "cms_access_client_secret" {
-  repository      = var.github_repository
-  secret_name     = "CMS_ACCESS_CLIENT_SECRET"
-  plaintext_value = cloudflare_zero_trust_access_service_token.blog_build.client_secret
+  repository  = var.github_repository
+  secret_name = "CMS_ACCESS_CLIENT_SECRET"
+  value       = cloudflare_zero_trust_access_service_token.blog_build.client_secret
 }
 
 resource "cloudflare_notification_policy" "expiring_service_token" {
@@ -67,8 +68,9 @@ check "build_token_reaches_cms" {
     }
   }
 
+  # 付与が外れると Access のログイン画面へリダイレクトされ、そこでも 200 が返るため、本文が CMS の JSON かで判定する。
   assert {
-    condition     = data.http.content_properties.status_code == 200
+    condition     = data.http.content_properties.status_code == 200 && can(jsondecode(data.http.content_properties.response_body).tags)
     error_message = "サービストークンで CMS に到達できない。README の手順でポリシーをアプリケーションに付与する。"
   }
 }
