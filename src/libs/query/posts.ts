@@ -8,6 +8,15 @@ import {
   postsForLocale,
 } from '../post/identity';
 
+// 同じ時刻の記事の順序は CMS の応答順に任せず、slug で決める。前後記事のリンクがビルドごとに入れ替わらないようにする
+export function sortNewestFirst<P extends CollectionEntry<'posts' | 'postsEn'>>(posts: readonly P[]): P[] {
+  return [...posts].sort(
+    (a, b) =>
+      compareDesc(a.data.created_time, b.data.created_time) ||
+      (a.data.slug < b.data.slug ? -1 : a.data.slug > b.data.slug ? 1 : 0),
+  );
+}
+
 export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'posts' | 'postsEn'>>> {
   const posts = await getCollection('posts');
   const postsEn = await getCollection('postsEn');
@@ -16,15 +25,15 @@ export async function queryAvailablePosts(): Promise<Array<CollectionEntry<'post
   // 公開済み (published && 過去日) の集合だけが URL を生成する。
   // slug 衝突 fail-loud はこの集合に対してのみ掛ける。
   // draft (published: false) / 未来日記は URL を生成しないため衝突しても build を落とさない
-  // — そうでないと content/posts/ を「Notion 昇格前の下書き置き場」として使えなくなる。
-  // この不変は production / dev 共通: dev でも draft slug は既存 Notion 記事と衝突可能だが
+  // — そうでないと、公開済みの記事と同じ slug の下書きを CMS に置けなくなる。
+  // この不変は production / dev 共通: dev でも draft slug は公開済みの記事と衝突しうるが
   // dev サーバを落とす理由は無い (preview したいから走らせている)。
   const publishedPosts = allPosts.filter((entry) => entry.data.published && isPast(entry.data.created_time));
   assertUniqueSlugs(publishedPosts);
 
   // production では publish 集合のみを返し、dev では draft を含む全件を返す。
   const availablePosts = import.meta.env.MODE === 'production' ? publishedPosts : allPosts;
-  return availablePosts.sort((a, b) => compareDesc(a.data.created_time, b.data.created_time));
+  return sortNewestFirst(availablePosts);
 }
 
 /**
@@ -113,7 +122,7 @@ export function queryAdjacentPosts(
 
   // 現在の記事のインデックスを取得する。
   // slug ではなく id で照合するのは、dev では draft も含む全件が渡り (queryAvailablePosts)、
-  // content/posts/ の下書きが Notion 由来の記事と slug 衝突しうるため。id は衝突しない
+  // 下書きが公開済みの記事と slug 衝突しうるため。id は衝突しない
   const currentIndex = sortedPosts.findIndex((post) => post.id === current.id);
 
   if (currentIndex === -1) {

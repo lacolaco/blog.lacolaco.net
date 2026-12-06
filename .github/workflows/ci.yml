@@ -9,7 +9,7 @@ name: CI
 # infra/terraform-github の ruleset で別の必須チェックにしている。
 #
 # フロー:
-#   ┌─ classify ─→ content-review (needs: classify)
+#   ┌─ classify
 #   ├─ CI jobs (build, lint, format, test)
 #   ├─ renovate-review (needs: classify, non-renovateコミットがなければ実行)
 #   ↓
@@ -17,28 +17,25 @@ name: CI
 #   ↓
 #   auto-merge
 #
-# レビュー条件 (排他ではない。code+content PRでは両方実行される):
+# レビュー条件:
 #   - renovate-review: author == renovate[bot] かつ non-renovateコミットなし
-#   - content-review:  content_changed && author != renovate[bot] && head_ref != auto-translate
-#   - code-review:     code-review.yml 側。code_changed && (author != renovate[bot] or non-renovateコミットあり)
+#   - code-review:     code-review.yml 側。author != renovate[bot] or non-renovateコミットあり
 #
 # 自動マージ条件:
-#   draftでない かつ ok成功
-#   かつ (renovate-review成功 or auto-translate PR or (content-review成功 かつ code_changedでない))
-#   → code変更を含むPRは手動マージ
+#   draftでない かつ ok成功 かつ renovate-review成功
+#   → それ以外のPRは手動マージ
 #   → renovate PR + non-renovateコミット → renovate-review未実行, 手動マージ
 #   (自動マージは gh pr merge --auto なので、必須チェックの code-review-gate も満たされるまでマージされない)
 #
 # draft PR:
 #   - CI jobsのみ実行
-#   - content-review: classifyの出力にdraft条件を組み込みスキップ
 #   - renovate-review: renovate botはdraft PRを作らないため対象外
 #   - auto-merge: jobの条件でdraftを除外
 #   - draft解除時にready_for_reviewで再実行
 #
 # claude-code-action失敗時（ワークフロー変更PR等）:
 #   - Gateステップ(if: always())がfail
-#   - content-review失敗 → ok fail、code-review失敗 → code-review-gate fail
+#   - code-review失敗 → code-review-gate fail
 #   - → 人間がレビューして手動マージ
 
 on:
@@ -52,30 +49,8 @@ jobs:
     permissions:
       pull-requests: read
     outputs:
-      code_changed: ${{ !github.event.pull_request.draft && steps.code-paths.outputs.code == 'true' }}
-      content_changed: ${{ !github.event.pull_request.draft && steps.content-paths.outputs.content == 'true' }}
       has_non_renovate_commits: ${{ steps.non-renovate-commits.outputs.has_non_renovate_commits == 'true' }}
     steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: content-paths
-        with:
-          filters: |
-            content:
-              - 'content/**'
-              - 'public/images/**'
-              - 'manifest.json'
-
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: code-paths
-        with:
-          predicate-quantifier: 'every'
-          filters: |
-            code:
-              - '**'
-              - '!content/**'
-              - '!public/images/**'
-              - '!manifest.json'
-
       - name: Check for non-renovate commits
         id: non-renovate-commits
         if: github.event.pull_request.user.login == 'renovate[bot]'
@@ -92,17 +67,6 @@ jobs:
             echo "has_non_renovate_commits=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify classification
-        if: ${{ !github.event.pull_request.draft }}
-        env:
-          CODE: ${{ steps.code-paths.outputs.code }}
-          CONTENT: ${{ steps.content-paths.outputs.content }}
-        run: |
-          if [[ "$CODE" != "true" && "$CONTENT" != "true" ]]; then
-            echo "::error::Classification failed: no code or content changes detected. Possible paths-filter issue."
-            exit 1
-          fi
-
   # === CI (always runs) ===
 
   build:
@@ -115,7 +79,11 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+      - name: Build
+        run: pnpm run build
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   lint:
     runs-on: ubuntu-latest
@@ -127,6 +95,12 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # 型付きの lint が astro:content の型を要るため、記事を CMS から取って型を生成する
+      - name: Generate content types
+        run: pnpm sync
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
       - run: pnpm lint
 
   format:
@@ -152,6 +126,12 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # 検索の品質は本番と同じ記事で測るため、CMS から記事を取る
+      - name: Search quality
+        run: pnpm test:search-quality
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   terraform:
     runs-on: ubuntu-latest
@@ -297,119 +277,27 @@ jobs:
             exit 1
           fi
 
-  content-review:
-    needs: classify
-    if: >-
-      needs.classify.outputs.content_changed == 'true' &&
-      github.event.pull_request.user.login != 'renovate[bot]' &&
-      github.head_ref != 'auto-translate'
-    runs-on: ubuntu-latest
-    outputs:
-      approved: ${{ steps.gate.outputs.approved }}
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 1
-
-      - name: Review content with Claude
-        id: review
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: 'lacolaco-actions-worker[bot]'
-          prompt: |
-            このPRに含まれるブログ記事コンテンツの変更をレビューしてください。
-            `gh pr diff ${{ github.event.pull_request.number }}` でdiffを取得し、コンテンツファイル（content/**, public/images/**）の変更のみを対象に文面チェックを行ってください。
-            コード変更が含まれる場合がありますが、レビュー対象外です。
-
-            チェック項目:
-            - 明らかな誤字脱字・typo（日本語・英語両方）
-            - 技術用語のスペルミス
-            - マークダウン構文の明らかな誤り（閉じ忘れ等）
-
-            チェック対象外（指摘しないこと）:
-            - 文体・表現の好み
-            - 内容の技術的正誤
-            - frontmatter（---で囲まれたYAML部分）の変更
-            - 画像ファイルの変更
-            - コードファイルの変更
-
-            結果をJSONで返してください。問題がなければ approved: true、問題があれば approved: false。summary にレビューの要約、issues 配列に具体的な指摘を入れてください。
-          claude_args: >-
-            --allowed-tools "Bash(gh pr diff:*),Bash(gh pr view:*)"
-            --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"summary":{"type":"string"},"issues":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"description":{"type":"string"}},"required":["file","description"]}}},"required":["approved","summary","issues"]}'
-
-      - name: Gate
-        id: gate
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          OWNER: ${{ github.repository_owner }}
-          REVIEW_RESULT: ${{ steps.review.outputs.structured_output }}
-        run: |
-          if [[ -z "$REVIEW_RESULT" ]]; then
-            echo "::error::structured_output is empty"
-            echo "approved=false" >> "$GITHUB_OUTPUT"
-            gh pr comment "$PR_NUMBER" --body "## コンテンツレビュー失敗
-
-          @${OWNER} 自動レビューを実行できませんでした。人間のレビューが必要です。"
-            exit 1
-          fi
-
-          APPROVED=$(echo "$REVIEW_RESULT" | jq -r '.approved')
-          SUMMARY=$(echo "$REVIEW_RESULT" | jq -r '.summary')
-          echo "approved=$APPROVED" >> "$GITHUB_OUTPUT"
-
-          if [[ "$APPROVED" == "true" ]]; then
-            gh pr comment "$PR_NUMBER" --body "$(cat <<EOF
-          ## コンテンツレビュー OK
-
-          ${SUMMARY}
-          EOF
-          )"
-          else
-            ISSUES=$(echo "$REVIEW_RESULT" | jq -r '.issues[] | "- **\(.file)**: \(.description)"')
-            gh pr comment "$PR_NUMBER" --body "## コンテンツレビュー NG
-
-          @${OWNER}
-
-          ${SUMMARY}
-
-          ${ISSUES}"
-            exit 1
-          fi
-
   # === Gate ===
 
   ok:
-    needs: [classify, build, lint, format, test, terraform, renovate-review, content-review]
+    needs: [classify, build, lint, format, test, terraform, renovate-review]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: renovate-review, content-review
+          allowed-skips: renovate-review
           jobs: ${{ toJSON(needs) }}
 
   # === Auto-merge ===
 
   auto-merge:
-    needs: [classify, ok, renovate-review, content-review]
+    needs: [ok, renovate-review]
     if: >-
       !cancelled() &&
       !github.event.pull_request.draft &&
       needs.ok.result == 'success' &&
-      (
-        needs.renovate-review.result == 'success' ||
-        github.head_ref == 'auto-translate' ||
-        (needs.content-review.result == 'success' && needs.classify.outputs.code_changed != 'true')
-      )
+      needs.renovate-review.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

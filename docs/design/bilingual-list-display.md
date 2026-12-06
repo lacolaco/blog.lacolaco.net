@@ -1,5 +1,7 @@
 # Translated List Display 設計書
 
+> 状態: `auto-translate`は CMS (Content API) への移行で削除された。英語の記事は CMS の翻訳から作られる。以下の背景は移行前の記録である。
+
 ## 背景
 
 `auto-translate` の導入により、`auto_translate: true` フラグが付いた ja 記事は en 版が自動生成され `<slug>.en.md` として配置される。これにより同一 slug で ja / en 2 つの content entry が存在するようになった。

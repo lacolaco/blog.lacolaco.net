@@ -6,10 +6,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/tools/protect-notion-content.sh"
-          },
-          {
-            "type": "command",
             "command": "$CLAUDE_PROJECT_DIR/tools/check-branch-state.sh"
           }
         ]

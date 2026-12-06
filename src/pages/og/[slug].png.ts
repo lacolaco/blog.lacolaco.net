@@ -1,4 +1,4 @@
-import { queryAvailablePosts } from '@lib/query';
+import { queryAvailablePosts } from '../../libs/query/posts';
 import { getPostIdentity, parseOgImageSlug, postsForLocale } from '../../libs/post/identity';
 import type { APIContext } from 'astro';
 import { generateOgImage } from '../../libs/og-image/generate';
