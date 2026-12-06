@@ -35,6 +35,7 @@ resource "cloudflare_zero_trust_access_policy" "blog_build" {
   ]
 }
 
+# integrations/github 6.13.0 のスキーマでは plaintext_value が非推奨で、value がその後継である。
 resource "github_actions_secret" "cms_access_client_id" {
   repository  = var.github_repository
   secret_name = "CMS_ACCESS_CLIENT_ID"
