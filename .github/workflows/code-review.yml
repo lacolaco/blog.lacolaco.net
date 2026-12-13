@@ -35,8 +35,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # レビューは gh pr diff で行う。作業ツリーはベース側 (信頼できるコード) にして、
-      # PR が変えた .claude/ や AGENTS.md を Claude Code に読み込ませない。
+      # PR が変えた .claude/ や AGENTS.md を Claude Code に読み込ませないため、ベース側をチェックアウトする。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -85,8 +84,7 @@ jobs:
           fi
 
       # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
-      # インストール手順は claude-code-action (v1.0.292) と同じで、install.sh に版を渡す。
-      # install.sh は取得したバイナリの sha256 をマニフェストと照合する。
+      # install.sh は取得したバイナリの sha256 を照合する。
       - name: Install Claude Code
         if: steps.needed.outputs.required == 'true'
         run: |
