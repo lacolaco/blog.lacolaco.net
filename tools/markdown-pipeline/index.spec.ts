@@ -1,57 +1,27 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { before, describe, test } from 'node:test';
 import type { MarkdownRenderer } from '@astrojs/markdown-remark';
+import { MEDIA_FRONTMATTER_KEY, type MediaFrontmatterImage } from '../../src/libs/cms/media-frontmatter.ts';
 import { createMarkdownConfig } from './index.ts';
 
-// 有効な PNG (2x1)。image-size が幅と高さを読めればよい
-// prettier-ignore
-const MINIMAL_PNG = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0xf4, 0x22, 0x7f,
-  0x8a, 0x00, 0x00, 0x00, 0x0e, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9c, 0x63, 0x60, 0x60, 0x60, 0xf8,
-  0x0f, 0xc2, 0x00, 0x06, 0x03, 0x01, 0xff, 0xcf,
-  0x87, 0xc6, 0x70, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-]);
+const MEDIA = 'https://media.lacolaco.net';
 
-const CDN_BASE_URL = 'https://images.example.test';
-
-let publicDir: string;
 let renderer: MarkdownRenderer;
-let originalCdnBaseUrl: string | undefined;
 
 // 記事の HTML はサイトの設定が組み立てた処理系を通して作られる。
-// ここでは astro.config.ts が使うものと同じ設定を渡して Markdown を変換する
-async function render(markdown: string): Promise<string> {
-  const result = await renderer.render(markdown);
+// ここでは astro.config.ts が使うものと同じ設定を渡して Markdown を変換する。
+// images は loader が renderMarkdown に渡す frontmatter と同じ形で、画像の寸法を運ぶ
+async function render(markdown: string, images: MediaFrontmatterImage[] = []): Promise<string> {
+  const result = await renderer.render(markdown, { frontmatter: { [MEDIA_FRONTMATTER_KEY]: images } });
   return result.code;
 }
 
 before(async () => {
-  publicDir = mkdtempSync(join(tmpdir(), 'markdown-pipeline-'));
-  mkdirSync(join(publicDir, 'images', 'post'), { recursive: true });
-  writeFileSync(join(publicDir, 'images', 'post', 'exists.png'), MINIMAL_PNG);
-
-  originalCdnBaseUrl = process.env.IMAGE_CDN_BASE_URL;
-  process.env.IMAGE_CDN_BASE_URL = CDN_BASE_URL;
-
-  const config = createMarkdownConfig({ publicDir });
+  const config = createMarkdownConfig();
   renderer = await config.processor.createRenderer({
     syntaxHighlight: config.syntaxHighlight,
     shikiConfig: config.shikiConfig,
   });
-});
-
-after(() => {
-  rmSync(publicDir, { recursive: true, force: true });
-  if (originalCdnBaseUrl === undefined) delete process.env.IMAGE_CDN_BASE_URL;
-  else process.env.IMAGE_CDN_BASE_URL = originalCdnBaseUrl;
 });
 
 describe('Markdown の処理系', () => {
@@ -105,36 +75,36 @@ describe('Markdown の処理系', () => {
     });
   });
 
-  describe('raw HTML の img と video', () => {
-    test('public/images にある画像は CDN の URL になり、寸法と srcset が付く', async () => {
-      const html = await render('<img src="/images/post/exists.png" alt="例">');
-      assert.match(html, new RegExp(`src="${CDN_BASE_URL}/post/exists.png"`));
-      assert.match(html, /width="2"/);
-      assert.match(html, /height="1"/);
+  describe('記事の画像', () => {
+    test('raw HTML の img に CMS が持つ寸法と srcset が付く', async () => {
+      const url = `${MEDIA}/pic.png`;
+      const html = await render(`<img src="${url}" alt="例">`, [{ url, width: 640, height: 480 }]);
+      assert.match(html, new RegExp(`src="${url}"`));
+      assert.match(html, /width="640"/);
+      assert.match(html, /height="480"/);
       assert.match(html, /loading="lazy"/);
       assert.match(html, /decoding="async"/);
-      assert.match(
-        html,
-        new RegExp(`srcset="${CDN_BASE_URL}/cdn-cgi/image/width=480,format=auto/post/exists.png 480w`),
-      );
+      assert.match(html, new RegExp(`srcset="${MEDIA}/cdn-cgi/image/width=480,format=auto/pic.png 480w`));
       assert.match(html, /sizes="/);
     });
 
-    test('public/images に無い画像は CDN の URL になり、寸法は付かない', async () => {
-      const html = await render('<img src="/images/post/missing.png" alt="例">');
-      assert.match(html, new RegExp(`src="${CDN_BASE_URL}/post/missing.png"`));
+    test('寸法が分からない画像は srcset だけが付く', async () => {
+      const html = await render(`<img src="${MEDIA}/pic.png" alt="例">`);
       assert.doesNotMatch(html, / width="/);
       assert.doesNotMatch(html, / height="/);
+      assert.match(html, /srcset="/);
     });
 
-    test('video の相対パスは CDN の URL になる', async () => {
-      const html = await render('<video src="/videos/post/demo.mp4" controls></video>');
-      assert.match(html, new RegExp(`<video[^>]*src="${CDN_BASE_URL}/videos/post/demo.mp4"`));
+    test('Markdown 記法の画像にも寸法と srcset が付く', async () => {
+      const url = `${MEDIA}/pic.png`;
+      const html = await render(`![代替](${url})`, [{ url, width: 2, height: 1 }]);
+      assert.match(html, /width="2"/);
+      assert.match(html, /srcset="/);
     });
 
-    test('Markdown 記法の画像も CDN の URL になる', async () => {
-      const html = await render('![代替](/images/post/exists.png)');
-      assert.match(html, new RegExp(`src="${CDN_BASE_URL}/post/exists.png"`));
+    test('video の src は書き換えない', async () => {
+      const html = await render(`<video src="${MEDIA}/demo.mp4" controls></video>`);
+      assert.match(html, new RegExp(`<video[^>]*src="${MEDIA}/demo.mp4"`));
     });
   });
 

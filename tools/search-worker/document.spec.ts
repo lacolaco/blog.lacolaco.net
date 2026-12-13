@@ -17,14 +17,17 @@ describe('buildIndexDoc', () => {
   it('記事の識別情報、東京の日付、チャンネル順、平文を索引に使う', () => {
     const channels = ['Unknown B', 'Angular', 'Unknown A', 'Code'];
     assert.deepEqual(
-      buildIndexDoc({
-        slug: 'a',
-        locale: 'en',
-        title: 'Title',
-        createdTime: new Date('2026-01-01T15:00:00Z'),
-        channels,
-        body: '# Heading\n\n**Text** and [link](https://example.com)\n',
-      }),
+      buildIndexDoc(
+        {
+          slug: 'a',
+          locale: 'en',
+          title: 'Title',
+          createdTime: new Date('2026-01-01T15:00:00Z'),
+          channels,
+          body: '# Heading\n\n**Text** and [link](https://example.com)\n',
+        },
+        ['Code', 'Angular'],
+      ),
       {
         slug: 'a',
         locale: 'en',
@@ -39,7 +42,7 @@ describe('buildIndexDoc', () => {
 
   it('本文とチャンネルのない日本語記事も索引に入れられる', () => {
     assert.deepEqual(
-      buildIndexDoc({ slug: 'a', locale: 'ja', title: '題名', createdTime: new Date('2026-01-01T14:59:59Z') }),
+      buildIndexDoc({ slug: 'a', locale: 'ja', title: '題名', createdTime: new Date('2026-01-01T14:59:59Z') }, []),
       { slug: 'a', locale: 'ja', title: '題名', date: '2026-01-01', channels: [], body: '' },
     );
   });

@@ -13,7 +13,7 @@
 | `github_actions_secret.cloudflare_api_token` | `lacolaco/blog.lacolaco.net` の secret `CLOUDFLARE_API_TOKEN` |
 | `github_actions_secret.search_admin_token` | 同 secret `SEARCH_ADMIN_TOKEN` |
 | `github_actions_variable.cloudflare_account_id` | 同 variable `CLOUDFLARE_ACCOUNT_ID` (秘密ではない) |
-| `github_actions_variable.image_cdn_base_url` | 同 variable `IMAGE_CDN_BASE_URL` (秘密ではない)。画像 CDN は R2 のカスタムドメインで、バケットとドメインはこの構成の管理外のため、値は入力 `image_cdn_base_url` で与える。既存の variable は `terraform import github_actions_variable.image_cdn_base_url blog.lacolaco.net:IMAGE_CDN_BASE_URL` で取り込む |
+| `github_actions_variable.image_cdn_base_url` | 同 variable `IMAGE_CDN_BASE_URL` (秘密ではない)。記事の画像は CMS が media.lacolaco.net で配信するようになり、どのワークフローもこの値を参照しない (削除の候補)。値の指すドメインはこの構成の管理外のため、値は入力 `image_cdn_base_url` で与える。既存の variable は `terraform import github_actions_variable.image_cdn_base_url blog.lacolaco.net:IMAGE_CDN_BASE_URL` で取り込む |
 
 ### トークンの権限
 
@@ -45,7 +45,7 @@ Worker 側の secret (本番と Preview) への `SEARCH_ADMIN_TOKEN` の反映�
 | secret | `CLOUDFLARE_API_TOKEN` | このモジュール | `deploy-production.yml`、`deploy-preview.yml`、`shutdown-preview.yml` |
 | secret | `SEARCH_ADMIN_TOKEN` | このモジュール | `deploy-production.yml`、`deploy-preview.yml` |
 | variable | `CLOUDFLARE_ACCOUNT_ID` | このモジュール | `deploy-production.yml`、`deploy-preview.yml`、`shutdown-preview.yml` |
-| variable | `IMAGE_CDN_BASE_URL` | このモジュール。値は `variables.tf` の `image_cdn_base_url` で与える | `deploy-production.yml`、`deploy-preview.yml` |
+| variable | `IMAGE_CDN_BASE_URL` | このモジュール。値は `variables.tf` の `image_cdn_base_url` で与える | なし (削除の候補) |
 
 ### Terraform のコードで追えないもの
 
@@ -54,8 +54,9 @@ Worker 側の secret (本番と Preview) への `SEARCH_ADMIN_TOKEN` の反映�
 | 種別 | 名前 | 追えない理由 | 参照するワークフロー |
 |---|---|---|---|
 | secret | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code の OAuth トークン。Terraform のリソースにない | `claude.yml`、`ci.yml`、`code-review.yml` |
-| secret | `GEMINI_API_KEY` | Gemini の API キー。Terraform のリソースにない | `auto-translate.yml` |
-| secret | `WORKER_APP_ID` | GitHub App (アプリ ID) の設定値。アプリはダッシュボードで作る | `auto-translate.yml`、`ci.yml`、`trigger-sync-from-pr-comment.yml` |
+| secret | `CMS_ACCESS_CLIENT_ID` | CMS (cms.lacolaco.dev) の Cloudflare Access のサービストークンの ID。CMS 側で発行する | `ci.yml`、`deploy-preview.yml`、`deploy-production.yml` |
+| secret | `CMS_ACCESS_CLIENT_SECRET` | 同トークンのシークレット | 同上 |
+| secret | `WORKER_APP_ID` | GitHub App (アプリ ID) の設定値。アプリはダッシュボードで作る | `ci.yml` |
 | secret | `WORKER_APP_PRIVATE_KEY` | 同アプリの秘密鍵。ダッシュボードで発行する | 同上 |
 | secret | `NOTION_AUTH_TOKEN` | Notion のインテグレーションのトークン | 参照なし |
 | secret | `NOTION_DATABASE_ID` | 秘密でない ID。どのワークフローも参照せず、取り込まずに削除を検討する候補 | 参照なし |
@@ -64,7 +65,7 @@ Worker 側の secret (本番と Preview) への `SEARCH_ADMIN_TOKEN` の反映�
 | secret | `R2_SECRET_ACCESS_KEY` | 同上 | 参照なし |
 | secret | `R2_BUCKET_NAME` | 秘密でないバケット名。どのワークフローも参照せず、取り込まずに削除を検討する候補 | 参照なし |
 
-- `R2_*` と `NOTION_*` は `tools/` のローカル実行 (`tools/env.d.ts`、`.env.example`) が環境変数で読むが、`main` のワークフローは参照しない。
+- `R2_*`と`NOTION_*`はNotion同期とR2への画像同期が使っていた。どちらもCMSへの移行で削除済みで、ワークフローもコードも参照しない。
 - `NOTION_AUTH_TOKEN`、`ANTHROPIC_API_KEY`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` も参照するワークフローが無く、削除を別項目で検討する。
 
 ## 有効期限とローテーション

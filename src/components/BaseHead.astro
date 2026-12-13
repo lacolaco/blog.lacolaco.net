@@ -9,6 +9,7 @@ import '@fontsource/zen-kaku-gothic-new/400.css';
 import '@fontsource/zen-kaku-gothic-new/700.css';
 import '@fontsource/source-code-pro/400.css';
 import '@fontsource/source-code-pro/700.css';
+import { MEDIA_ORIGIN } from '../libs/cms/media-frontmatter';
 import { serializePostPageAnalyticsProps, type PostPageAnalyticsProps } from '../libs/post/analytics-props';
 
 export interface Props {
@@ -19,10 +20,6 @@ export interface Props {
 }
 
 const { title, description, image, gtagProps } = Astro.props;
-
-// 画像CDNへのpreconnect（環境変数が設定されている場合のみ）
-const imageCdnBaseUrl = process.env.IMAGE_CDN_BASE_URL;
-const imageCdnOrigin = imageCdnBaseUrl ? new URL(imageCdnBaseUrl).origin : null;
 ---
 
 <!-- Global Metadata -->
@@ -32,7 +29,8 @@ const imageCdnOrigin = imageCdnBaseUrl ? new URL(imageCdnBaseUrl).origin : null;
 <meta name="generator" content={Astro.generator} />
 
 <!-- Preconnect to image CDN -->
-{imageCdnOrigin && <link rel="preconnect" href={imageCdnOrigin} />}
+<!-- 記事の画像の配信元 -->
+<link rel="preconnect" href={MEDIA_ORIGIN} />
 
 <!-- Primary Meta Tags -->
 <title>{title}</title>

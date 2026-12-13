@@ -2,7 +2,7 @@
 import { TZDate } from '@date-fns/tz';
 import { format } from 'date-fns';
 import { toPlain } from '../../../tools/search-worker/plain.ts';
-import { orderPostChannels } from '../post/channel-order.ts';
+import { sortChannels } from '../post/order-channels.ts';
 import type { IndexDoc } from './document.ts';
 
 export type IndexPost = Pick<IndexDoc, 'slug' | 'locale' | 'title'> & {
@@ -11,13 +11,14 @@ export type IndexPost = Pick<IndexDoc, 'slug' | 'locale' | 'title'> & {
   body?: string;
 };
 
-export function buildIndexDoc(post: IndexPost): IndexDoc {
+// channelOrder is the channel names in CMS order. It is passed in so that tools tests need no CMS access.
+export function buildIndexDoc(post: IndexPost, channelOrder: readonly string[]): IndexDoc {
   return {
     slug: post.slug,
     locale: post.locale,
     title: post.title,
     date: format(new TZDate(post.createdTime, 'Asia/Tokyo'), 'yyyy-MM-dd'),
-    channels: orderPostChannels(post.channels),
+    channels: sortChannels(post.channels ?? [], channelOrder),
     body: toPlain(post.body ?? ''),
   };
 }

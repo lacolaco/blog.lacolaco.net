@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { queryAdjacentPosts, attachTranslations, buildListPagePosts } from './posts';
+import { queryAdjacentPosts, attachTranslations, buildListPagePosts, sortNewestFirst } from './posts';
 import { assertUniqueSlugs, deduplicatePosts, getPostIdentity } from '../post/identity';
 import type { CollectionEntry } from 'astro:content';
 
@@ -29,6 +29,21 @@ function createMockEnPost(slug: string, createdTime: Date): CollectionEntry<'pos
     data: { ...data, ...getPostIdentity({ collection, data }), title: `${data.title} (EN)` },
   };
 }
+
+describe('sortNewestFirst', () => {
+  it('新しい順に並べ、同じ時刻の記事は取得順に依らず slug の昇順にする', () => {
+    const sameTime = new Date('2023-01-02');
+    const posts = [
+      createMockPost('b', sameTime),
+      createMockPost('old', new Date('2023-01-01')),
+      createMockPost('a', sameTime),
+      createMockPost('new', new Date('2023-01-03')),
+    ];
+
+    expect(sortNewestFirst(posts).map((post) => post.data.slug)).toEqual(['new', 'a', 'b', 'old']);
+    expect(sortNewestFirst([...posts].reverse()).map((post) => post.data.slug)).toEqual(['new', 'a', 'b', 'old']);
+  });
+});
 
 describe('queryAdjacentPosts', () => {
   it('時系列順に前後の記事を正しく取得できる', () => {
@@ -164,9 +179,9 @@ describe('queryAdjacentPosts', () => {
 
   it('同 locale で slug が衝突していても現在の記事を id で特定する', () => {
     // dev では draft を含む全件が渡るため (queryAvailablePosts)、
-    // content/posts/ の下書きが Notion 由来の記事と slug 衝突しうる
-    const draft = createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md');
-    const published = createMockPost('foo', new Date('2023-01-04'), 'notion/posts/foo.md');
+    // 下書きが公開済みの記事と slug 衝突しうる
+    const draft = createMockPost('foo', new Date('2023-01-02'), 'article-foo-draft');
+    const published = createMockPost('foo', new Date('2023-01-04'), 'article-foo-published');
     const posts = [
       createMockPost('post-1', new Date('2023-01-01')),
       draft,
@@ -176,7 +191,7 @@ describe('queryAdjacentPosts', () => {
 
     const result = queryAdjacentPosts(posts, published);
 
-    expect(result.prev?.id).toBe('posts/foo.md');
+    expect(result.prev?.id).toBe('article-foo-draft');
     expect(result.next?.data.slug).toBe('post-2');
   });
 
@@ -365,26 +380,26 @@ describe('assertUniqueSlugs', () => {
     expect(() => assertUniqueSlugs(posts)).not.toThrow();
   });
 
-  it('同 locale (ja) で slug 重複があると throw する (Notion 由来 vs 直接執筆の衝突を検知)', () => {
+  it('同 locale (ja) で slug 重複があると throw する (公開済みの記事と別の記事の衝突を検知)', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPost('dup', new Date('2023-01-01'), 'notion/posts/dup.md'),
-      createMockPost('dup', new Date('2023-01-02'), 'posts/dup.md'),
+      createMockPost('dup', new Date('2023-01-01'), 'article-dup-published'),
+      createMockPost('dup', new Date('2023-01-02'), 'article-dup-draft'),
     ];
     expect(() => assertUniqueSlugs(posts)).toThrow(/dup/);
   });
 
   it('throw 時のメッセージに衝突 entry の id が両方含まれる', () => {
     const posts: Array<CollectionEntry<'posts' | 'postsEn'>> = [
-      createMockPost('foo', new Date('2023-01-01'), 'notion/posts/foo.md'),
-      createMockPost('foo', new Date('2023-01-02'), 'posts/foo.md'),
+      createMockPost('foo', new Date('2023-01-01'), 'article-foo-published'),
+      createMockPost('foo', new Date('2023-01-02'), 'article-foo-draft'),
     ];
     try {
       assertUniqueSlugs(posts);
       throw new Error('expected to throw');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      expect(message).toContain('notion/posts/foo.md');
-      expect(message).toContain('posts/foo.md');
+      expect(message).toContain('article-foo-published');
+      expect(message).toContain('article-foo-draft');
     }
   });
 

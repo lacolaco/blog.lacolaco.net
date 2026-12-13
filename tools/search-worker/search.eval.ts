@@ -32,7 +32,7 @@ const BASELINE_RECALL = 1;
 
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase();
 
-const corpus = loadCorpus();
+const corpus = await loadCorpus();
 const { exec, inTransaction } = openMemoryDb();
 inTransaction(() => replaceAll(exec, corpus));
 

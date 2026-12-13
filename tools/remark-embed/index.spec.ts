@@ -125,7 +125,7 @@ describe('remarkEmbed', () => {
     });
   });
 
-  // Notion の bookmark ブロックは notion-sync で URL だけの行として出力される
+  // Notion の bookmark ブロックは Notion 由来の本文では URL だけの行として届く
   describe('MisskeyノートURLの埋め込み', () => {
     const noteUrl = 'https://misskey.io/notes/aszh5x0wbw860cta';
     const note = {

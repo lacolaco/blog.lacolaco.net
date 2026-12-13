@@ -20,12 +20,11 @@ name: CI
 # レビュー条件:
 #   - renovate-review: author == renovate[bot] かつ non-renovateコミットなし
 #   - code-review:     code-review.yml 側。code_changed && (author != renovate[bot] or non-renovateコミットあり)
+#                      (code_changed は code-review.yml の paths フィルタ。content/notion と public/images を消す PR の後に外す)
 #
 # 自動マージ条件:
-#   draftでない かつ ok成功
-#   かつ (renovate-review成功 or auto-translate PR or (このリポジトリのNotion同期PR かつ code_changedでない))
-#   (Notion同期の記事のレビューは配信元の blog-contents が行う)
-#   → code変更を含むPRは手動マージ
+#   draftでない かつ ok成功 かつ renovate-review成功
+#   → それ以外のPRは手動マージ
 #   → renovate PR + non-renovateコミット → renovate-review未実行, 手動マージ
 #   (自動マージは gh pr merge --auto なので、必須チェックの code-review-gate も満たされるまでマージされない)
 #
@@ -50,29 +49,8 @@ jobs:
     permissions:
       pull-requests: read
     outputs:
-      code_changed: ${{ !github.event.pull_request.draft && steps.code-paths.outputs.code == 'true' }}
       has_non_renovate_commits: ${{ steps.non-renovate-commits.outputs.has_non_renovate_commits == 'true' }}
     steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: content-paths
-        with:
-          filters: |
-            content:
-              - 'content/**'
-              - 'public/images/**'
-              - 'manifest.json'
-
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: code-paths
-        with:
-          predicate-quantifier: 'every'
-          filters: |
-            code:
-              - '**'
-              - '!content/**'
-              - '!public/images/**'
-              - '!manifest.json'
-
       - name: Check for non-renovate commits
         id: non-renovate-commits
         if: github.event.pull_request.user.login == 'renovate[bot]'
@@ -89,17 +67,6 @@ jobs:
             echo "has_non_renovate_commits=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify classification
-        if: ${{ !github.event.pull_request.draft }}
-        env:
-          CODE: ${{ steps.code-paths.outputs.code }}
-          CONTENT: ${{ steps.content-paths.outputs.content }}
-        run: |
-          if [[ "$CODE" != "true" && "$CONTENT" != "true" ]]; then
-            echo "::error::Classification failed: no code or content changes detected. Possible paths-filter issue."
-            exit 1
-          fi
-
   # === CI (always runs) ===
 
   build:
@@ -112,7 +79,11 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+      - name: Build
+        run: pnpm run build
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   lint:
     runs-on: ubuntu-latest
@@ -124,6 +95,12 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      # 型付きの lint が astro:content の型を要るため、記事を CMS から取って型を生成する
+      - name: Generate content types
+        run: pnpm sync
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
       - run: pnpm lint
 
   format:
@@ -149,6 +126,12 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # 検索の品質は本番と同じ記事で測るため、CMS から記事を取る
+      - name: Search quality
+        run: pnpm test:search-quality
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   terraform:
     runs-on: ubuntu-latest
@@ -309,20 +292,12 @@ jobs:
   # === Auto-merge ===
 
   auto-merge:
-    needs: [classify, ok, renovate-review]
+    needs: [ok, renovate-review]
     if: >-
       !cancelled() &&
       !github.event.pull_request.draft &&
       needs.ok.result == 'success' &&
-      (
-        needs.renovate-review.result == 'success' ||
-        github.head_ref == 'auto-translate' ||
-        (
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.head_ref == 'notion-sync-from-blog-contents' &&
-          needs.classify.outputs.code_changed != 'true'
-        )
-      )
+      needs.renovate-review.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
