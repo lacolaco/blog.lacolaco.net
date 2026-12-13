@@ -9,7 +9,7 @@ import rehypeImageCdn from './index.ts';
 const ORIGIN = 'https://media.lacolaco.net';
 const PNG = `${ORIGIN}/aaa.png`;
 
-// renderMarkdown が記事の frontmatter として渡す画像の寸法は、file.data.astro.frontmatter に載る
+// 記事のファイルの frontmatter (cmsImages) に書いた画像の寸法は、file.data.astro.frontmatter に載る
 async function processHtml(html: string, images: MediaFrontmatterImage[] = []) {
   const file = { value: html, data: { astro: { frontmatter: { [MEDIA_FRONTMATTER_KEY]: images } } } };
   const result = await unified()

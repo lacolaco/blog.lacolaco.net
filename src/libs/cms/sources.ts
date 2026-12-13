@@ -8,7 +8,7 @@ export interface PostSource {
 }
 
 /**
- * 1 件の記事からサイトに載せる原稿を返す。ビルド (loader) と検索の品質テスト (corpus) が同じ規則で使う。
+ * 1 件の記事からサイトに載せる原稿を返す。tools/cms-sync が content/cms に書くファイルはこの規則で選ぶ (contentFiles)。
  * - 原稿は frontmatter の locale のまま返す。
  * - ja の記事の英語版は、手書きの英語版 (english) があればそれを、無ければ frontmatter の auto_translate が true の
  *   記事に付いた翻訳を返す。どちらも無い記事と en の原稿に付いた翻訳からは英語版を作らない。
