@@ -42,6 +42,7 @@ describe('loadCorpus', () => {
               created_time: '2024-01-01T15:00:00Z',
               channels: ['Angular', 'Code'],
               locale: 'ja',
+              auto_translate: true,
             },
             {
               source_hash: 'h',
@@ -108,7 +109,7 @@ describe('loadCorpus', () => {
       () =>
         Promise.resolve([
           post(
-            { slug: 'copied', published: true, created_time: '2024-01-01', locale: 'ja' },
+            { slug: 'copied', published: true, created_time: '2024-01-01', locale: 'ja', auto_translate: true },
             {
               source_hash: 'h',
               frontmatter: {
