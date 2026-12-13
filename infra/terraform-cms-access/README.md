@@ -22,10 +22,10 @@ CMSのAccessアプリケーション (`lacolaco-cms`、ドメイン`cms.lacolaco
 
 付与の後、次の2点を確かめる。
 
-- サービストークンのヘッダーを付けた`GET https://cms.lacolaco.dev/content/posts`が200を返す。
+- サービストークンのヘッダーを付けた`GET https://cms.lacolaco.dev/content/posts`が、200で記事のJSONを返す。付与が外れるとAccessのログイン画面へリダイレクトされ、そこでも200が返るため、ステータスコードだけでは判定できない。
 - ヘッダー無しの要求は、Accessのログインへの302を返す。
 
-この付与はコードで管理していない。アプリケーションのポリシーを`cf`で更新するときは、このポリシーを一覧に残す。外れると、ビルドはCMSから記事を取得できずに失敗する。`check`ブロック`build_token_reaches_cms`が、`plan`と`apply`のたびにサービストークンで`/content/properties`を取得し、200でなければ警告する。
+この付与はコードで管理していない。アプリケーションのポリシーを`cf`で更新するときは、このポリシーを一覧に残す。外れると、ビルドはCMSから記事を取得できずに失敗する。`check`ブロック`build_token_reaches_cms`が、`plan`と`apply`のたびにサービストークンで`/content/properties`を取得し、200で`tags`キーを持つJSONが返らなければ警告する。
 
 ## apply の手順
 
