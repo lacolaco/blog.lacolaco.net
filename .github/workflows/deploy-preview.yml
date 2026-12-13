@@ -111,8 +111,6 @@ jobs:
       - name: Build
         run: pnpm run build
         env:
-          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
-          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
           # プレビューのサイトが呼ぶ検索 API。Preview の Worker は別オリジンなので、その Worker が CORS で許可する
           PUBLIC_SEARCH_API_URL: ${{ steps.search-preview-url.outputs.url }}
 

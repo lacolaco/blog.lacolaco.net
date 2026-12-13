@@ -20,10 +20,11 @@ name: CI
 # レビュー条件:
 #   - renovate-review: author == renovate[bot] かつ non-renovateコミットなし
 #   - code-review:     code-review.yml 側。code_changed && (author != renovate[bot] or non-renovateコミットあり)
-#                      (code_changed は code-review.yml の paths フィルタ。content/notion と public/images を消す PR の後に外す)
+#                      (code_changed は code-review.yml の paths フィルタ。cms-sync.yml の content/cms だけの PR はレビューしない)
 #
 # 自動マージ条件:
 #   draftでない かつ ok成功 かつ renovate-review成功
+#   → cms-sync.yml の PR は、そのワークフローが自動マージを設定する
 #   → それ以外のPRは手動マージ
 #   → renovate PR + non-renovateコミット → renovate-review未実行, 手動マージ
 #   (自動マージは gh pr merge --auto なので、必須チェックの code-review-gate も満たされるまでマージされない)
@@ -81,9 +82,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm run build
-        env:
-          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
-          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   lint:
     runs-on: ubuntu-latest
@@ -95,12 +93,9 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      # 型付きの lint が astro:content の型を要るため、記事を CMS から取って型を生成する
+      # 型付きの lint が astro:content の型を要るため、content/cms の記事から型を生成する
       - name: Generate content types
         run: pnpm sync
-        env:
-          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
-          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
       - run: pnpm lint
 
   format:
@@ -126,12 +121,9 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      # 検索の品質は本番と同じ記事で測るため、CMS から記事を取る
+      # 検索の品質は本番と同じ content/cms の記事で測る
       - name: Search quality
         run: pnpm test:search-quality
-        env:
-          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
-          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
   terraform:
     runs-on: ubuntu-latest

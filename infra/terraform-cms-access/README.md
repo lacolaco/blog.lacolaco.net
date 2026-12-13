@@ -1,6 +1,6 @@
 # terraform-cms-access
 
-ブログのビルドがCMSのContent API (`https://cms.lacolaco.dev/content/*`) に到達するための、Cloudflare Accessのサービストークンを作り、GitHub Actionsに登録するモジュール。クラウドをまたぐ連携をコードに残し、後から構成を追えるようにする。
+ブログの`cms-sync`ワークフローがCMSのContent API (`https://cms.lacolaco.dev/content/*`) に到達するための、Cloudflare Accessのサービストークンを作り、GitHub Actionsに登録するモジュール。クラウドをまたぐ連携をコードに残し、後から構成を追えるようにする。
 
 `infra/terraform/` (CIがapply) とは独立している。**apply はローカルだけで行う。state は GCS (`gs://blog-lacolaco-net-tfstate`の prefix `terraform-cms-access/state`) に置く。** CIでは`fmt`と`validate` (`init -backend=false`) だけを実行する。
 

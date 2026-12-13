@@ -25,7 +25,7 @@
 Preconditions:
 
 - `$S doctor $R`の全行が`ok`。`source "$R/state/env"`済み。
-- 日英の両方がある公開済みの記事`angular-error-boundary` (題「Angular: Error Boundary解説」、英語版「Angular: Error Boundary Explained」) がCMSにあり、devサーバーが`astro sync`の度にContent APIから取る (ローカルはWARP接続が必要)。
+- 日英の両方がある公開済みの記事`angular-error-boundary` (題「Angular: Error Boundary解説」、英語版「Angular: Error Boundary Explained」) がCMSにあり、`content/cms`に写してある (最新にするには`pnpm cms:sync`。ローカルはWARP接続が必要)。
 - `E=$R/evidence/browse && mkdir -p $E`。
 
 - **トップ。** `$S browser $R navigate_page 1 --url "$SITE_URL/"`、`$S browser $R take_snapshot 1`。`main`の中に日付の文字列と記事の題のリンク (`url=".../posts/<slug>"`) が新しい順に並ぶ。

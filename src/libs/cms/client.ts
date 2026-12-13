@@ -44,8 +44,8 @@ const CmsPost = CmsPostContent.extend({
 export type CmsPost = z.infer<typeof CmsPost>;
 
 const PostsResponse = z.object({ posts: z.array(CmsPost) });
-const PropertiesResponse = z.object({ tags: Tags, channels: Channels });
-export type CmsProperties = z.infer<typeof PropertiesResponse>;
+export const CmsProperties = z.object({ tags: Tags, channels: Channels });
+export type CmsProperties = z.infer<typeof CmsProperties>;
 
 interface CmsClientOptions {
   fetch?: typeof fetch;
@@ -100,7 +100,7 @@ export function createCmsClient({
 
   return {
     fetchPosts: async (): Promise<CmsPost[]> => (await get('/content/posts', PostsResponse)).posts,
-    fetchProperties: (): Promise<CmsProperties> => get('/content/properties', PropertiesResponse),
+    fetchProperties: (): Promise<CmsProperties> => get('/content/properties', CmsProperties),
   };
 }
 

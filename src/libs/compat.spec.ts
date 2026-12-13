@@ -2,20 +2,17 @@ import { describe, it, expect, vi } from 'vitest';
 import type { CollectionEntry } from 'astro:content';
 
 // channels定義順をモックする
-vi.mock('./cms/client', () => ({
-  getCmsClient: () => ({
-    fetchProperties: () =>
-      Promise.resolve({
-        tags: [],
-        channels: [
-          { id: 'code', name: 'Code', color: 'blue', description: null },
-          { id: 'angular', name: 'Angular', color: 'red', description: null },
-          { id: 'books', name: 'Books', color: 'brown', description: null },
-          { id: 'thought', name: 'Thought', color: 'yellow', description: null },
-          { id: 'life', name: 'Life', color: 'purple', description: null },
-        ],
-      }),
-  }),
+vi.mock('../../content/cms/properties.json', () => ({
+  default: {
+    tags: [],
+    channels: [
+      { id: 'code', name: 'Code', color: 'blue', description: null },
+      { id: 'angular', name: 'Angular', color: 'red', description: null },
+      { id: 'books', name: 'Books', color: 'brown', description: null },
+      { id: 'thought', name: 'Thought', color: 'yellow', description: null },
+      { id: 'life', name: 'Life', color: 'purple', description: null },
+    ],
+  },
 }));
 
 function createMockPost(channels?: string[]): CollectionEntry<'posts'> {
