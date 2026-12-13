@@ -3,8 +3,8 @@ name: CI
 # PR検証・レビュー・自動マージの統合ワークフロー
 #
 # コードレビュー (code-review) は code-review.yml へ分離した。
-# claude-code-action は自分のワークフローファイルがデフォルトブランチと同一でないと
-# 実行されないため、ci.yml の変更でレビューが動かなくなるのを避けている。
+# 分離は claude-code-action の制約 (ワークフローファイルがデフォルトブランチと同一でないと実行されない) が
+# 理由だった。現在は CLI を直接呼ぶのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
 # code-review の結果 (check 名 code-review-gate) は ok には含まれず、
 # infra/terraform-github の ruleset で別の必須チェックにしている。
 #
@@ -36,7 +36,7 @@ name: CI
 #   - auto-merge: jobの条件でdraftを除外
 #   - draft解除時にready_for_reviewで再実行
 #
-# claude-code-action失敗時（ワークフロー変更PR等）:
+# レビュー (Claude Code の CLI) 失敗時:
 #   - Gateステップ(if: always())がfail
 #   - content-review失敗 → ok fail、code-review失敗 → code-review-gate fail
 #   - → 人間がレビューして手動マージ
