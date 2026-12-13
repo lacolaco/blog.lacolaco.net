@@ -1,9 +1,9 @@
-import { getCmsClient } from '../cms/client';
+import { CmsProperties } from '../cms/client';
+import data from '../../../content/cms/properties.json';
 import type { Tag, Channel } from './schema';
 
-// 定義は CMS から 1 回だけ取る。呼び出し側 (ChannelBadge、一覧のクエリ、channel-order) は同期のまま使うため、
-// モジュールの評価時に top-level await で解決する。コレクションにすると呼び出し側がすべて非同期になる
-const properties = await getCmsClient().fetchProperties();
+// 定義は tools/cms-sync が CMS から content/cms/properties.json に書いたもの
+const properties = CmsProperties.parse(data);
 
 export const tags = properties.tags;
 

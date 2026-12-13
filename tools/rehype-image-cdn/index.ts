@@ -20,7 +20,7 @@ function readImages(frontmatter: unknown): Map<string, MediaFrontmatterImage> {
 }
 
 // 記事の画像 (media.lacolaco.net) に、寸法 (CLS 防止) と Cloudflare Image Resizing の srcset を付ける。
-// 寸法は loader が renderMarkdown に渡した frontmatter から、URL の一致で引く
+// 寸法は tools/cms-sync が記事のファイルの frontmatter (cmsImages) に書いたものを、URL の一致で引く
 const rehypeImageCdn: Plugin<[], Root> = () => {
   return (tree, file) => {
     const images = readImages((file.data as { astro?: { frontmatter?: unknown } }).astro?.frontmatter);

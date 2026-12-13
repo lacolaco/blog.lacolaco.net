@@ -2,12 +2,12 @@
 
 ## Project Overview
 - Personal blog built with Astro 4.x, React 18.x, and Tailwind CSS 3.x
-- Posts, translations, tags and channels come from the CMS Content API (`https://cms.lacolaco.dev`) at build time
+- Posts, translations, tags and channels are published in the CMS (`https://cms.lacolaco.dev`) and copied to `content/cms` by the `cms-sync` workflow; the build reads those files
 - Supports Japanese (default) and English locales via Astro i18n
 - TypeScript with Zod for schema validation, pnpm package manager
 
 ## Key Boundaries
-- The repository holds no post files or images; fix post body, frontmatter and image problems in the CMS
+- `content/cms` is a copy of the CMS and the repository holds no images; fix post body, frontmatter and image problems in the CMS
 - Application code is editable (components, utilities, styles)
 - Only suggest Astro components (.astro) when no client interactivity needed
 - React components (.tsx) should be used only when client-side interactivity is required
@@ -46,7 +46,7 @@
 
 ## Commands & Verification
 - Development: `pnpm run dev`
-- Posts are fetched from the CMS on every `astro sync`/`dev`/`build`; locally WARP must be connected to the Zero Trust organization, CI uses `CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`
+- `pnpm cms:sync` refreshes `content/cms` from the CMS; locally WARP must be connected to the Zero Trust organization, CI uses `CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`
 - Always test changes with appropriate command
 
 ## Git Commit

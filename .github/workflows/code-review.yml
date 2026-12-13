@@ -16,7 +16,7 @@ name: Code Review
 #
 # レビュー要否の判定:
 #   code_changed && (author != renovate[bot] || non-renovateコミットあり)
-#   code_changed は draft でない かつ content/**, public/images/**, manifest.json 以外の変更を含む
+#   code_changed は draft でない かつ content/** 以外の変更を含む (content/cms は cms-sync.yml が CMS から書く)
 #
 # レビュー不要のときは、レビューの手順を飛ばして成功する。
 # レビューが必要なときは、Gate ステップが approved でなければ fail する。
@@ -51,8 +51,6 @@ jobs:
             code:
               - '**'
               - '!content/**'
-              - '!public/images/**'
-              - '!manifest.json'
 
       - name: Check for non-renovate commits
         id: non-renovate-commits

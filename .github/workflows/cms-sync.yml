@@ -1,0 +1,68 @@
+name: cms-sync
+
+# CMS で記事を公開・更新・取り下げたときと、訳文ができたときに、CMS がこのイベントを送る。
+# 公開済みの内容を content/cms に書き、変わっていれば PR を作って自動マージする。
+# マージは App のトークンで行うので、main への push で deploy-production が動く。
+# ビルドは content/cms のファイルだけを読み、CMS には接続しない。
+
+on:
+  repository_dispatch:
+    types: [cms_publish]
+  workflow_dispatch:
+
+concurrency:
+  group: cms-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Write CMS content
+        run: pnpm cms:sync
+        env:
+          CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
+          CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
+
+      - name: Generate App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.WORKER_APP_ID }}
+          private-key: ${{ secrets.WORKER_APP_PRIVATE_KEY }}
+
+      - name: Create Pull Request
+        id: pr
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: 'content: CMS の公開内容を反映する'
+          branch: cms-sync
+          delete-branch: true
+          title: 'content: CMS の公開内容を反映する'
+          body: 'CMS の公開済みの内容 (Content API) を content/cms に反映する。cms-sync ワークフローが作成した。'
+          add-paths: content/cms/**
+
+      # 必須チェック (ok、code-review-gate など) が通ったらマージされる
+      - name: Enable auto-merge
+        if: steps.pr.outputs.pull-request-number != '' && steps.pr.outputs.pull-request-operation != 'closed'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          GH_REPO: ${{ github.repository }}
+        run: gh pr merge "$PR_NUMBER" --squash --auto --repo "$GH_REPO"

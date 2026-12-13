@@ -47,13 +47,14 @@ merge を除いた以下は 1 単位として実行 (途中で止めるな):
 4. `gh pr checks --watch` をバックグラウンドで起動
 5. CI 完了 + code-review 確認 → 完了報告
 
-### 2b. 記事の原本は CMS に置く。リポジトリに記事ファイルはない
+### 2b. 記事の原本は CMS に置く。`content/cms`はその写しで、手で編集しない
 
-記事・翻訳・タグ・チャンネルの定義はCMSのContent API (`https://cms.lacolaco.dev`) から取る。リポジトリに記事のmarkdownや画像を置かない。
+記事・翻訳・タグ・チャンネルの定義の原本はCMS (`https://cms.lacolaco.dev`) にある。CMSで公開・取り下げ・翻訳の完成があると、`cms-sync.yml`が`tools/cms-sync`でContent APIの内容を`content/cms`に書き、PRを作って自動マージする。ビルドは`content/cms`のファイルだけを読み、CMSに接続しない。画像はリポジトリに置かず、`media.lacolaco.net`を参照する。
 
-- 記事本文・フロントマター・画像の問題 → **CMS 側で直す**。このリポジトリには直す場所がない
-- jaの記事の英語版は、Notionに置かれた手書きの英語版のページ (Content APIの`english`) があればそれ、無ければCMSに保存された翻訳で、翻訳はその記事のフロントマターの`auto_translate`が`true`のときだけ`postsEn`に入る (`src/libs/cms/sources.ts`)。英語で書いた記事 (locale=en) は翻訳なしでそのまま`postsEn`に入る
-- 取り下げた記事は、次のビルドで消える (ローダーは毎回ストアを空にして取り直す)
+- 記事本文・フロントマター・画像の問題 → **CMS 側で直す**。`content/cms`を手で直しても次の同期で上書きされる
+- `content/cms/posts/<article_id>.md`がjaの記事、`content/cms/posts-en/<article_id>.md`が英語の記事、`content/cms/properties.json`がタグとチャンネルの定義
+- jaの記事の英語版は、Notionに置かれた手書きの英語版のページ (Content APIの`english`) があればそれ、無ければCMSに保存された翻訳で、翻訳はその記事のフロントマターの`auto_translate`が`true`のときだけ`posts-en`に置く (`src/libs/cms/sources.ts`)。英語で書いた記事 (locale=en) は翻訳なしでそのまま`posts-en`に置く
+- 取り下げた記事は、次の同期で`content/cms`から消える (`tools/cms-sync`は毎回ディレクトリを書き直す)
 
 ### 3. TDD is Mandatory
 Kent Beck style. Tests = spec. Fix implementation, not tests.
@@ -95,12 +96,12 @@ pnpm test:libs    # library tests
 ```
 
 ### Caveats
-- 記事は`astro sync`/`dev`/`build`の度にCMSから取る。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。WARPのAccessのセッションは24時間で切れ、切れると302になるので`warp-cli debug access-reauth`で認証し直す。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)。繋がらないと302を返され、ビルドは失敗する
+- `astro sync`/`dev`/`build`はCMSに接続しない。CMSの最新を手元に取るときだけ`pnpm cms:sync`を実行する。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。WARPのAccessのセッションは24時間で切れ、切れると302になるので`warp-cli debug access-reauth`で認証し直す。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)
 - `.astro/data-store.json`: Astroのコンテンツキャッシュ。remarkプラグイン等のビルドパイプライン変更時は削除してdevサーバーを再起動しないと反映されない
 
 ### Architecture
-- Content: CMS Content API → `src/libs/cms/`のローダー (`src/content.config.ts`)。`GET /content/posts`の記事と翻訳を`posts` (ja)/`postsEn` (en) に入れる。entry idは`article_id`。タグ・チャンネルの定義は`GET /content/properties` (`src/libs/post/properties.ts`、トップレベルawaitで1回取る)。
-- Images: 記事の画像は`https://media.lacolaco.net/...`のまま使い、`tools/rehype-image-cdn/`が`/cdn-cgi/image/`のsrcsetを付ける。寸法はローダーがmediaのwidth/heightをフロントマター (`cmsImages`) 経由でプラグインに渡す
+- Content: `tools/cms-sync`がCMS Content APIの`GET /content/posts`と`GET /content/properties`を`content/cms`に書き (`src/libs/cms/files.ts`)、`src/content.config.ts`のglobローダーが`posts` (ja)/`postsEn` (en) に入れる。entry idはファイル名の`article_id`。タグ・チャンネルの定義は`content/cms/properties.json` (`src/libs/post/properties.ts`)。
+- Images: 記事の画像は`https://media.lacolaco.net/...`のまま使い、`tools/rehype-image-cdn/`が`/cdn-cgi/image/`のsrcsetを付ける。寸法は`tools/cms-sync`がmediaのwidth/heightを記事のファイルのフロントマター (`cmsImages`) に書き、プラグインがそこから読む
 - Components: .astro (static) / .tsx (interactive)
 - i18n: `/posts/<slug>` (ja), `/posts/<slug>.en` (en)
 
@@ -285,6 +286,6 @@ Before implementing with external libraries:
 
 ### Deployment
 - GCP Cloud Run via GitHub Actions
-- Production: mainのpushと、CMSの公開・取り下げが送る`repository_dispatch` (`cms_publish`) → deploy-production.yml
+- Production: mainのpush → deploy-production.yml。CMSの公開・取り下げ・翻訳の完成が送る`repository_dispatch` (`cms_publish`) はcms-sync.ymlが受け、`content/cms`のPRのマージでmainへのpushになる
 - Preview: PR→deploy-preview.yml
-- CMSのサービストークン (`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`) は、CMSから取るステップ (build、lintのsync、検索品質テスト) のenvだけに渡す。installには渡さない
+- CMSのサービストークン (`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`) は、cms-sync.ymlのCMSから取るステップのenvだけに渡す。installやビルドには渡さない

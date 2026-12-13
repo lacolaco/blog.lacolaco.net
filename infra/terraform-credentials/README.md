@@ -54,7 +54,7 @@ Worker 側の secret (本番と Preview) への `SEARCH_ADMIN_TOKEN` の反映�
 | 種別 | 名前 | 追えない理由 | 参照するワークフロー |
 |---|---|---|---|
 | secret | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code の OAuth トークン。Terraform のリソースにない | `claude.yml`、`ci.yml`、`code-review.yml` |
-| secret | `CMS_ACCESS_CLIENT_ID` | CMS (cms.lacolaco.dev) の Cloudflare Access のサービストークンの ID。CMS 側で発行する | `ci.yml`、`deploy-preview.yml`、`deploy-production.yml` |
+| secret | `CMS_ACCESS_CLIENT_ID` | CMS (cms.lacolaco.dev) の Cloudflare Access のサービストークンの ID。CMS 側で発行する | `cms-sync.yml` |
 | secret | `CMS_ACCESS_CLIENT_SECRET` | 同トークンのシークレット | 同上 |
 | secret | `WORKER_APP_ID` | GitHub App (アプリ ID) の設定値。アプリはダッシュボードで作る | `ci.yml` |
 | secret | `WORKER_APP_PRIVATE_KEY` | 同アプリの秘密鍵。ダッシュボードで発行する | 同上 |

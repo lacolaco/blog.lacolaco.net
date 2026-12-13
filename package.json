@@ -22,7 +22,8 @@
     "test": "pnpm test:tools && pnpm test:libs",
     "lint": "eslint .",
     "prepare": "husky",
-    "sync": "astro sync"
+    "sync": "astro sync",
+    "cms:sync": "tsx tools/cms-sync/main.ts"
   },
   "packageManager": "pnpm@12.24.0",
   "dependencies": {

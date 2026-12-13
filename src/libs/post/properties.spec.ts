@@ -1,23 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../cms/client', () => ({
-  getCmsClient: () => ({
-    fetchProperties: () =>
-      Promise.resolve({
-        tags: [
-          { id: 't1', name: 'Angular', color: 'red', description: null },
-          { id: 't2', name: 'Rust', color: 'brown', description: 'memo' },
-        ],
-        channels: [
-          { id: 'c1', name: 'Code', color: 'blue', description: null },
-          { id: 'c2', name: 'Life', color: 'purple', description: null },
-        ],
-      }),
-  }),
+vi.mock('../../../content/cms/properties.json', () => ({
+  default: {
+    tags: [
+      { id: 't1', name: 'Angular', color: 'red', description: null },
+      { id: 't2', name: 'Rust', color: 'brown', description: 'memo' },
+    ],
+    channels: [
+      { id: 'c1', name: 'Code', color: 'blue', description: null },
+      { id: 'c2', name: 'Life', color: 'purple', description: null },
+    ],
+  },
 }));
 
 describe('properties', () => {
-  it('tags と channels の定義を CMS から、返ってきた順序のまま持つ', async () => {
+  it('tags と channels の定義を CMS から書いたファイルの順序のまま持つ', async () => {
     const { tags, channels } = await import('./properties');
 
     expect(tags.map((tag) => tag.name)).toEqual(['Angular', 'Rust']);
