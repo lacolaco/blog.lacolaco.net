@@ -52,7 +52,7 @@ merge を除いた以下は 1 単位として実行 (途中で止めるな):
 記事・翻訳・タグ・チャンネルの定義はCMSのContent API (`https://cms.lacolaco.dev`) から取る。リポジトリに記事のmarkdownや画像を置かない。
 
 - 記事本文・フロントマター・画像の問題 → **CMS 側で直す**。このリポジトリには直す場所がない
-- 英語版はCMSに保存された翻訳。jaの記事の翻訳は、その記事のフロントマターの`auto_translate`が`true`のときだけ`postsEn`に入る (`src/libs/cms/sources.ts`)。英語で書いた記事 (locale=en) は翻訳なしでそのまま`postsEn`に入る
+- jaの記事の英語版は、Notionに置かれた手書きの英語版のページ (Content APIの`english`) があればそれ、無ければCMSに保存された翻訳で、翻訳はその記事のフロントマターの`auto_translate`が`true`のときだけ`postsEn`に入る (`src/libs/cms/sources.ts`)。英語で書いた記事 (locale=en) は翻訳なしでそのまま`postsEn`に入る
 - 取り下げた記事は、次のビルドで消える (ローダーは毎回ストアを空にして取り直す)
 
 ### 3. TDD is Mandatory

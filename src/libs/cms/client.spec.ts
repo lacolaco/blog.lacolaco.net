@@ -16,6 +16,7 @@ const post = {
       url: 'https://media.lacolaco.net/abc.png',
     },
   ],
+  english: null,
   translation: null,
 };
 

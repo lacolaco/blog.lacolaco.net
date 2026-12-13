@@ -21,6 +21,7 @@ function post(articleId: string, slug: string, over: Partial<CmsPost> = {}): Cms
     frontmatter: { slug, title: `${slug} ja`, locale: 'ja' },
     markdown: `# ${slug}`,
     media: [],
+    english: null,
     translation: null,
     ...over,
   };
@@ -123,6 +124,59 @@ describe('createPostLoaders', () => {
     await en.load(context);
 
     expect([...entries.keys()]).toEqual([]);
+  });
+
+  it('手書きの英語版のある ja の記事は、翻訳ではなく手書きの英語版をそのページの画像とともに en のコレクションに入れる', async () => {
+    const withEnglish = post('a-hand', 'hand', {
+      frontmatter: { slug: 'hand', title: 'hand ja', locale: 'ja', auto_translate: true },
+      media: [media('ja.png')],
+      english: {
+        article_id: 'a-hand-en',
+        revision: 2,
+        frontmatter: { slug: 'hand', title: 'hand en', locale: 'en', canonical_url: 'https://example.com/hand' },
+        markdown: '# hand en',
+        media: [media('en.png', { width: 320, height: 240 })],
+      },
+      translation: {
+        source_hash: 'h',
+        frontmatter: { slug: 'hand', title: 'machine en', locale: 'en' },
+        markdown: '# machine en',
+      },
+    });
+    const { en } = createPostLoaders(async () => [withEnglish]);
+    const { context, entries, renderMarkdown } = createContext();
+
+    await en.load(context);
+
+    expect([...entries.keys()]).toEqual(['a-hand']);
+    expect(entries.get('a-hand')?.data).toEqual({
+      slug: 'hand',
+      title: 'hand en',
+      locale: 'en',
+      canonical_url: 'https://example.com/hand',
+    });
+    expect(entries.get('a-hand')?.body).toBe('# hand en');
+    const rendered = renderMarkdown.mock.calls[0][0];
+    expect(rendered).toContain('https://media.lacolaco.net/en.png');
+    expect(rendered).not.toContain('https://media.lacolaco.net/ja.png');
+  });
+
+  it('auto_translate の無い ja の記事でも、手書きの英語版は en のコレクションに入れる', async () => {
+    const withEnglish = post('a-hand', 'hand', {
+      english: {
+        article_id: 'a-hand-en',
+        revision: 1,
+        frontmatter: { slug: 'hand', title: 'hand en', locale: 'en' },
+        markdown: '# hand en',
+        media: [],
+      },
+    });
+    const { en } = createPostLoaders(async () => [withEnglish]);
+    const { context, entries } = createContext();
+
+    await en.load(context);
+
+    expect(entries.get('a-hand')?.data.title).toBe('hand en');
   });
 
   it('翻訳には ja の原稿から複製された canonical_url を入れない', async () => {

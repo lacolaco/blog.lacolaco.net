@@ -15,6 +15,7 @@ function post(frontmatter: Record<string, unknown>, translation: CmsPost['transl
     } as unknown as CmsPost['frontmatter'],
     markdown: '# Body\n\n',
     media: [],
+    english: null,
     translation,
   };
 }
