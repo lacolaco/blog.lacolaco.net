@@ -23,7 +23,7 @@ name: CI
 #
 # 自動マージ条件:
 #   draftでない かつ ok成功
-#   かつ (renovate-review成功 or auto-translate PR or (Notion同期PR かつ code_changedでない))
+#   かつ (renovate-review成功 or auto-translate PR or (このリポジトリのNotion同期PR かつ code_changedでない))
 #   (Notion同期の記事のレビューは配信元の blog-contents が行う)
 #   → code変更を含むPRは手動マージ
 #   → renovate PR + non-renovateコミット → renovate-review未実行, 手動マージ
@@ -317,7 +317,11 @@ jobs:
       (
         needs.renovate-review.result == 'success' ||
         github.head_ref == 'auto-translate' ||
-        (github.head_ref == 'notion-sync-from-blog-contents' && needs.classify.outputs.code_changed != 'true')
+        (
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.head_ref == 'notion-sync-from-blog-contents' &&
+          needs.classify.outputs.code_changed != 'true'
+        )
       )
     runs-on: ubuntu-latest
     permissions:

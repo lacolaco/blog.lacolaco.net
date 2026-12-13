@@ -40,6 +40,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
+          # Claude が読める作業ディレクトリに GITHUB_TOKEN の資格情報を残さない (gh は GH_TOKEN を使う)
+          persist-credentials: false
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: code-paths
