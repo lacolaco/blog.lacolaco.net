@@ -1,9 +1,12 @@
 import type { Element, Root } from 'hast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
-import { MEDIA_FRONTMATTER_KEY, type MediaFrontmatterImage } from '../../src/libs/cms/media-frontmatter.ts';
+import {
+  MEDIA_FRONTMATTER_KEY,
+  MEDIA_ORIGIN,
+  type MediaFrontmatterImage,
+} from '../../src/libs/cms/media-frontmatter.ts';
 
-const MEDIA_ORIGIN = 'https://media.lacolaco.net';
 const SRCSET_WIDTHS = [480, 768, 1024, 1536];
 const SIZES = '(min-width: 768px) 768px, calc(100vw - 32px)';
 const RESIZABLE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);

@@ -46,7 +46,6 @@ jobs:
       - name: Build
         run: pnpm run build
         env:
-          IMAGE_CDN_BASE_URL: ${{ vars.IMAGE_CDN_BASE_URL }}
           CMS_ACCESS_CLIENT_ID: ${{ secrets.CMS_ACCESS_CLIENT_ID }}
           CMS_ACCESS_CLIENT_SECRET: ${{ secrets.CMS_ACCESS_CLIENT_SECRET }}
 
