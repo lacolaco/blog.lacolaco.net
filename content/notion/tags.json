@@ -60,6 +60,12 @@
     "description": null
   },
   {
+    "id": "7967ff36-a710-4980-979d-372da008da8c",
+    "name": "Baseline",
+    "color": "default",
+    "description": null
+  },
+  {
     "id": "a6388dfe-52e2-4a8a-a4fd-9b95bde917a5",
     "name": "Bazel",
     "color": "purple",
