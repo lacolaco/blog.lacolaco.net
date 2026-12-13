@@ -35,8 +35,10 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # レビューのスクリプトと依存はベース側から取る。PR 側で書き換えたスクリプトでレビューを通せないようにするため
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -100,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pnpm exec tsx tools/review-bot/main.ts code
+        run: pnpm exec tsx tools/review-bot/main.ts
 
       - name: Gate
         id: gate

@@ -1,5 +1,3 @@
-export type ReviewKind = 'content' | 'code';
-
 export const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
@@ -17,28 +15,12 @@ export const REVIEW_SCHEMA = {
   required: ['approved', 'summary', 'issues'],
 } as const;
 
-const CONTENT_INSTRUCTIONS = `このPRに含まれるブログ記事コンテンツの変更をレビューしてください。
-下のdiffのうち、コンテンツファイル（content/**, public/images/**）の変更のみを対象に文面チェックを行ってください。
-コード変更が含まれる場合がありますが、レビュー対象外です。
+/** Claude が使えるツール。作業ディレクトリ (PR のベース側) の周辺コードを読むためだけに使う */
+export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep'];
 
-チェック項目:
-- 明らかな誤字脱字・typo（日本語・英語両方）
-- 技術用語のスペルミス
-- マークダウン構文の明らかな誤り（閉じ忘れ等）
-
-チェック対象外（指摘しないこと）:
-- 文体・表現の好み
-- 内容の技術的正誤
-- frontmatter（---で囲まれたYAML部分）の変更
-- 画像ファイルの変更
-- コードファイルの変更
-
-結果をJSONで返してください。問題がなければ approved: true、問題があれば approved: false。summary にレビューの要約、issues 配列に具体的な指摘を入れてください。`;
-
-const CODE_INSTRUCTIONS = `このPRのコード変更をレビューしてください。
-下のdiffのうち、コードファイルの変更のみを対象にレビューを行ってください。
-コンテンツ変更（content/**, public/images/**, manifest.json）が含まれる場合がありますが、レビュー対象外です。
-作業ディレクトリはPRのベース側のリポジトリです。周辺のコードはRead・Glob・Grepで参照できます。
+const INSTRUCTIONS = `このPRのコード変更をレビューしてください。
+下のdiffはコードファイルの変更だけに絞ってあります（content/**, public/images/**, manifest.json, pnpm-lock.yaml は除外）。これを対象にレビューを行ってください。
+作業ディレクトリはPRのベース側（変更前）のリポジトリです。周辺のコードはRead・Glob・Grepで参照できます。
 
 レビュー観点:
 - コード品質とベストプラクティス
@@ -55,17 +37,27 @@ const CODE_INSTRUCTIONS = `このPRのコード変更をレビューしてくだ
 - このPRのスコープ外の問題（既存コードの技術的負債等）は issues に含めない
 summary にレビューの要約、issues 配列に具体的な指摘を入れてください。`;
 
-export function buildPrompt(kind: ReviewKind, diff: string): string {
-  const instructions = kind === 'content' ? CONTENT_INSTRUCTIONS : CODE_INSTRUCTIONS;
-  return `${instructions}\n\n<diff>\n${diff}\n</diff>`;
+export function buildPrompt(diff: string): string {
+  const { included, omitted } = filterDiff(diff);
+  const omittedNote =
+    omitted.length > 0
+      ? `\n\n対象外として diff から除いたファイル:\n${omitted.map((path) => `- ${path}`).join('\n')}`
+      : '';
+  return `${INSTRUCTIONS}${omittedNote}\n\n<diff>\n${included}\n</diff>`;
 }
 
-/** content-review は diff だけで判定するのでツールを渡さない。code-review はベース側のコードを読めるようにする。 */
-export function toolsFor(kind: ReviewKind): string[] {
-  return kind === 'content' ? [] : ['Read', 'Glob', 'Grep'];
-}
+const NON_CODE_PATHS = [/^content\//, /^public\/images\//, /^manifest\.json$/, /^pnpm-lock\.yaml$/];
 
-export function parseKind(value: string | undefined): ReviewKind {
-  if (value === 'content' || value === 'code') return value;
-  throw new Error(`Usage: review-bot <content|code> (got ${value ?? 'nothing'})`);
+/** gh pr diff の出力をファイルごとに分け、コードのファイルだけを残す */
+export function filterDiff(diff: string): { included: string; omitted: string[] } {
+  const sections = diff.split(/^(?=diff --git )/m).filter((section) => section.startsWith('diff --git '));
+  const included: string[] = [];
+  const omitted: string[] = [];
+  for (const section of sections) {
+    const path = /^diff --git a\/.+ b\/(.+)$/m.exec(section)?.[1];
+    if (path === undefined) throw new Error(`Unexpected diff header: ${section.split('\n', 1)[0]}`);
+    if (NON_CODE_PATHS.some((pattern) => pattern.test(path))) omitted.push(path);
+    else included.push(section);
+  }
+  return { included: included.join(''), omitted };
 }

@@ -1,37 +1,30 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPrompt, parseKind, toolsFor } from './review.ts';
+import { buildPrompt, filterDiff } from './review.ts';
+
+const section = (path: string) =>
+  `diff --git a/${path} b/${path}\nindex 1..2 100644\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`;
+const DIFF = ['content/a.md', 'public/images/x.png', 'manifest.json', 'pnpm-lock.yaml', 'tools/x.ts']
+  .map(section)
+  .join('');
+
+describe('filterDiff', () => {
+  it('コンテンツと manifest.json と lockfile を除き、コードのファイルだけを残す', () => {
+    const { included, omitted } = filterDiff(DIFF);
+    assert.equal(included, section('tools/x.ts'));
+    assert.deepEqual(omitted, ['content/a.md', 'public/images/x.png', 'manifest.json', 'pnpm-lock.yaml']);
+  });
+
+  it('diff の見出しを解釈できなければエラーにする', () => {
+    assert.throws(() => filterDiff('diff --git broken\n'), /Unexpected diff header/);
+  });
+});
 
 describe('buildPrompt', () => {
-  it('content のプロンプトは文面チェックの指示と diff を含む', () => {
-    const prompt = buildPrompt('content', 'diff --git a/content/a.md b/content/a.md');
-    assert.match(prompt, /文面チェック/);
-    assert.match(prompt, /<diff>\ndiff --git a\/content\/a\.md b\/content\/a\.md\n<\/diff>$/);
-  });
-
-  it('code のプロンプトは AGENTS.md の参照を指示する', () => {
-    assert.match(buildPrompt('code', ''), /AGENTS\.md/);
-  });
-});
-
-describe('toolsFor', () => {
-  it('content にはツールを渡さない', () => {
-    assert.deepEqual(toolsFor('content'), []);
-  });
-
-  it('code には読み取りのツールだけを渡す', () => {
-    assert.deepEqual(toolsFor('code'), ['Read', 'Glob', 'Grep']);
-  });
-});
-
-describe('parseKind', () => {
-  it('content と code を受け付ける', () => {
-    assert.equal(parseKind('content'), 'content');
-    assert.equal(parseKind('code'), 'code');
-  });
-
-  it('それ以外は使い方のエラーにする', () => {
-    assert.throws(() => parseKind(undefined), /Usage/);
-    assert.throws(() => parseKind('renovate'), /Usage/);
+  it('指示と絞った diff と除いたファイルを含む', () => {
+    const prompt = buildPrompt(DIFF);
+    assert.match(prompt, /AGENTS\.md/);
+    assert.match(prompt, /- pnpm-lock\.yaml/);
+    assert.ok(prompt.endsWith(`<diff>\n${section('tools/x.ts')}\n</diff>`));
   });
 });

@@ -9,7 +9,7 @@ name: CI
 # infra/terraform-github の ruleset で別の必須チェックにしている。
 #
 # フロー:
-#   ┌─ classify ─→ content-review (needs: classify)
+#   ┌─ classify
 #   ├─ CI jobs (build, lint, format, test)
 #   ├─ renovate-review (needs: classify, non-renovateコミットがなければ実行)
 #   ↓
@@ -17,28 +17,26 @@ name: CI
 #   ↓
 #   auto-merge
 #
-# レビュー条件 (排他ではない。code+content PRでは両方実行される):
+# レビュー条件:
 #   - renovate-review: author == renovate[bot] かつ non-renovateコミットなし
-#   - content-review:  content_changed && author != renovate[bot] && head_ref != auto-translate
 #   - code-review:     code-review.yml 側。code_changed && (author != renovate[bot] or non-renovateコミットあり)
 #
 # 自動マージ条件:
 #   draftでない かつ ok成功
-#   かつ (renovate-review成功 or auto-translate PR or (content-review成功 かつ code_changedでない))
+#   かつ (renovate-review成功 or auto-translate PR or (Notion同期PR かつ code_changedでない))
+#   (Notion同期の記事のレビューは配信元の blog-contents が行う)
 #   → code変更を含むPRは手動マージ
 #   → renovate PR + non-renovateコミット → renovate-review未実行, 手動マージ
 #   (自動マージは gh pr merge --auto なので、必須チェックの code-review-gate も満たされるまでマージされない)
 #
 # draft PR:
 #   - CI jobsのみ実行
-#   - content-review: classifyの出力にdraft条件を組み込みスキップ
 #   - renovate-review: renovate botはdraft PRを作らないため対象外
 #   - auto-merge: jobの条件でdraftを除外
 #   - draft解除時にready_for_reviewで再実行
 #
 # レビュー (tools/review-bot) 失敗時:
-#   - Gateステップ(if: always())がfail
-#   - content-review失敗 → ok fail、code-review失敗 → code-review-gate fail
+#   - Gateステップ(if: always())がfailし、code-review-gate が fail になる
 #   - → 人間がレビューして手動マージ
 
 on:
@@ -53,7 +51,6 @@ jobs:
       pull-requests: read
     outputs:
       code_changed: ${{ !github.event.pull_request.draft && steps.code-paths.outputs.code == 'true' }}
-      content_changed: ${{ !github.event.pull_request.draft && steps.content-paths.outputs.content == 'true' }}
       has_non_renovate_commits: ${{ steps.non-renovate-commits.outputs.has_non_renovate_commits == 'true' }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -297,95 +294,22 @@ jobs:
             exit 1
           fi
 
-  content-review:
-    needs: classify
-    if: >-
-      needs.classify.outputs.content_changed == 'true' &&
-      github.event.pull_request.user.login != 'renovate[bot]' &&
-      github.head_ref != 'auto-translate'
-    runs-on: ubuntu-latest
-    outputs:
-      approved: ${{ steps.gate.outputs.approved }}
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-
-      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、Agent SDK で動かす。
-      - name: Review content with Claude
-        id: review
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: pnpm exec tsx tools/review-bot/main.ts content
-
-      - name: Gate
-        id: gate
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          OWNER: ${{ github.repository_owner }}
-          REVIEW_RESULT: ${{ steps.review.outputs.structured_output }}
-        run: |
-          if [[ -z "$REVIEW_RESULT" ]]; then
-            echo "::error::structured_output is empty"
-            echo "approved=false" >> "$GITHUB_OUTPUT"
-            gh pr comment "$PR_NUMBER" --body "## コンテンツレビュー失敗
-
-          @${OWNER} 自動レビューを実行できませんでした。人間のレビューが必要です。"
-            exit 1
-          fi
-
-          APPROVED=$(echo "$REVIEW_RESULT" | jq -r '.approved')
-          SUMMARY=$(echo "$REVIEW_RESULT" | jq -r '.summary')
-          echo "approved=$APPROVED" >> "$GITHUB_OUTPUT"
-
-          if [[ "$APPROVED" == "true" ]]; then
-            gh pr comment "$PR_NUMBER" --body "$(cat <<EOF
-          ## コンテンツレビュー OK
-
-          ${SUMMARY}
-          EOF
-          )"
-          else
-            ISSUES=$(echo "$REVIEW_RESULT" | jq -r '.issues[] | "- **\(.file)**: \(.description)"')
-            gh pr comment "$PR_NUMBER" --body "## コンテンツレビュー NG
-
-          @${OWNER}
-
-          ${SUMMARY}
-
-          ${ISSUES}"
-            exit 1
-          fi
-
   # === Gate ===
 
   ok:
-    needs: [classify, build, lint, format, test, terraform, renovate-review, content-review]
+    needs: [classify, build, lint, format, test, terraform, renovate-review]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: renovate-review, content-review
+          allowed-skips: renovate-review
           jobs: ${{ toJSON(needs) }}
 
   # === Auto-merge ===
 
   auto-merge:
-    needs: [classify, ok, renovate-review, content-review]
+    needs: [classify, ok, renovate-review]
     if: >-
       !cancelled() &&
       !github.event.pull_request.draft &&
@@ -393,7 +317,7 @@ jobs:
       (
         needs.renovate-review.result == 'success' ||
         github.head_ref == 'auto-translate' ||
-        (needs.content-review.result == 'success' && needs.classify.outputs.code_changed != 'true')
+        (github.head_ref == 'notion-sync-from-blog-contents' && needs.classify.outputs.code_changed != 'true')
       )
     runs-on: ubuntu-latest
     permissions:
