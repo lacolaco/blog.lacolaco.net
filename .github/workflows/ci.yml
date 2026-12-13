@@ -4,7 +4,7 @@ name: CI
 #
 # コードレビュー (code-review) は code-review.yml へ分離した。
 # 分離は claude-code-action の制約 (ワークフローファイルがデフォルトブランチと同一でないと実行されない) が
-# 理由だった。現在は CLI を直接呼ぶのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
+# 理由だった。現在は Agent SDK (tools/review-bot) で動かすのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
 # code-review の結果 (check 名 code-review-gate) は ok には含まれず、
 # infra/terraform-github の ruleset で別の必須チェックにしている。
 #
@@ -36,7 +36,7 @@ name: CI
 #   - auto-merge: jobの条件でdraftを除外
 #   - draft解除時にready_for_reviewで再実行
 #
-# レビュー (Claude Code の CLI) 失敗時:
+# レビュー (tools/review-bot) 失敗時:
 #   - Gateステップ(if: always())がfail
 #   - content-review失敗 → ok fail、code-review失敗 → code-review-gate fail
 #   - → 人間がレビューして手動マージ
@@ -310,49 +310,23 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
-      # 未信頼の PR のコードを Claude Code に読み込ませないため、チェックアウトしない (差分は gh pr diff で取る)。
-      # install.sh は取得したバイナリの sha256 を照合する。
-      - name: Install Claude Code
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.334
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
 
+      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、Agent SDK で動かす。
       - name: Review content with Claude
         id: review
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PROMPT: |
-            このPRに含まれるブログ記事コンテンツの変更をレビューしてください。
-            `gh pr diff ${{ github.event.pull_request.number }}` でdiffを取得し、コンテンツファイル（content/**, public/images/**）の変更のみを対象に文面チェックを行ってください。
-            コード変更が含まれる場合がありますが、レビュー対象外です。
-
-            チェック項目:
-            - 明らかな誤字脱字・typo（日本語・英語両方）
-            - 技術用語のスペルミス
-            - マークダウン構文の明らかな誤り（閉じ忘れ等）
-
-            チェック対象外（指摘しないこと）:
-            - 文体・表現の好み
-            - 内容の技術的正誤
-            - frontmatter（---で囲まれたYAML部分）の変更
-            - 画像ファイルの変更
-            - コードファイルの変更
-
-            結果をJSONで返してください。問題がなければ approved: true、問題があれば approved: false。summary にレビューの要約、issues 配列に具体的な指摘を入れてください。
-        run: |
-          SCHEMA='{"type":"object","properties":{"approved":{"type":"boolean"},"summary":{"type":"string"},"issues":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"description":{"type":"string"}},"required":["file","description"]}}},"required":["approved","summary","issues"]}'
-          OUT="$RUNNER_TEMP/review.json"
-          STATUS=0
-          claude -p "$PROMPT" --output-format json \
-            --allowed-tools "Bash(gh pr diff:*),Bash(gh pr view:*)" \
-            --json-schema "$SCHEMA" > "$OUT" || STATUS=$?
-          # 失敗したときのエラー本文をログに残す
-          jq '{is_error, result, total_cost_usd}' "$OUT"
-          echo "structured_output=$(jq -c '.structured_output // empty' "$OUT")" >> "$GITHUB_OUTPUT"
-          exit "$STATUS"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: pnpm exec tsx tools/review-bot/main.ts content
 
       - name: Gate
         id: gate

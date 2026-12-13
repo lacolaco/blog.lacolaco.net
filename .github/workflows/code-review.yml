@@ -5,7 +5,7 @@ name: Code Review
 # 分離の理由:
 #   以前のレビューは claude-code-action で動かしていた。この action は自分のワークフローファイルが
 #   デフォルトブランチと同一でなければレビューを実行しないため、ci.yml から分離した。
-#   現在は Claude Code の CLI を直接呼ぶのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
+#   現在は Agent SDK (tools/review-bot) で動かすのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
 #
 # 必須チェック:
 #   job `code-review` の check 名 `code-review-gate` を、ブランチの保護とは別の ruleset の
@@ -35,10 +35,8 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      # PR が変えた .claude/ や AGENTS.md を Claude Code に読み込ませないため、ベース側をチェックアウトする。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -83,14 +81,17 @@ jobs:
             echo "Code review is not required for this PR."
           fi
 
-      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
-      # install.sh は取得したバイナリの sha256 を照合する。
-      - name: Install Claude Code
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.needed.outputs.required == 'true'
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.334
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.needed.outputs.required == 'true'
+        with:
+          node-version-file: .node-version
+          cache: 'pnpm'
+      - if: steps.needed.outputs.required == 'true'
+        run: pnpm install --frozen-lockfile
 
+      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、Agent SDK で動かす。
       - name: Review code with Claude
         id: review
         if: steps.needed.outputs.required == 'true'
@@ -98,36 +99,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PROMPT: |
-            このPRのコード変更をレビューしてください。
-            `gh pr diff ${{ github.event.pull_request.number }}` でdiffを取得し、コードファイルの変更のみを対象にレビューを行ってください。
-            コンテンツ変更（content/**, public/images/**, manifest.json）が含まれる場合がありますが、レビュー対象外です。
-
-            レビュー観点:
-            - コード品質とベストプラクティス
-            - 潜在的なバグや問題点
-            - パフォーマンスの考慮事項
-            - セキュリティの懸念
-            - テストカバレッジ
-
-            リポジトリのAGENTS.mdを参照し、スタイルや慣例に従ってください。
-
-            結果をJSONで返してください。
-            - issues が空（このPRで修正すべき問題がない）の場合のみ approved: true
-            - このPRで修正可能な問題があれば、重大度を問わず issues に含め、approved: false とする
-            - このPRのスコープ外の問題（既存コードの技術的負債等）は issues に含めない
-            summary にレビューの要約、issues 配列に具体的な指摘を入れてください。
-        run: |
-          SCHEMA='{"type":"object","properties":{"approved":{"type":"boolean"},"summary":{"type":"string"},"issues":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"description":{"type":"string"}},"required":["file","description"]}}},"required":["approved","summary","issues"]}'
-          OUT="$RUNNER_TEMP/review.json"
-          STATUS=0
-          claude -p "$PROMPT" --output-format json \
-            --allowed-tools "Bash(gh pr diff:*),Bash(gh pr view:*)" \
-            --json-schema "$SCHEMA" > "$OUT" || STATUS=$?
-          # 失敗したときのエラー本文をログに残す
-          jq '{is_error, result, total_cost_usd}' "$OUT"
-          echo "structured_output=$(jq -c '.structured_output // empty' "$OUT")" >> "$GITHUB_OUTPUT"
-          exit "$STATUS"
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: pnpm exec tsx tools/review-bot/main.ts code
 
       - name: Gate
         id: gate
