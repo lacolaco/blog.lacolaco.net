@@ -53,6 +53,7 @@
     "yaml": "^2.8.0"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
     "@cloudflare/workers-types": "5.20261129.1",
     "@eslint/js": "^10.0.1",
     "@google/genai": "^3.0.0",
@@ -97,6 +98,6 @@
     "unist-util-visit-parents": "^6.0.2",
     "vitest": "5.1.2",
     "wrangler": "4.170.0",
-    "zod": "^3.22.4"
+    "zod": "^4.6.7"
   }
 }
