@@ -60,7 +60,7 @@ jobs:
           node-version-file: .node-version
           cache: 'pnpm'
 
-      # wrangler だけが要るので、postinstall (astro sync) などのスクリプトは実行しない
+      # wrangler だけが要るので、依存のインストールスクリプトは実行しない
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       # Preview が既に無くても (片付け済み、デプロイされなかった PR) 成功する

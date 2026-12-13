@@ -66,17 +66,19 @@ export function createCmsClient({
 
   async function get<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const url = `${CMS_BASE_URL}${path}`;
+    // 上限の時間は応答の本文を読み終えるまでにかかる。本文の読み込み中に切れても同じメッセージにする
+    const reportTimeout = (error: unknown): never => {
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        throw new Error(`CMS Content API の取得が ${timeoutMs / 1000} 秒以内に終わらなかった: GET ${url}`);
+      }
+      throw error;
+    };
     // 認証なしの要求は Access のログインへ 302 される。追従させず、非 200 としてビルドを止める
     const response = await fetchImpl(url, {
       headers: authHeaders(),
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),
-    }).catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'TimeoutError') {
-        throw new Error(`CMS Content API の取得が ${timeoutMs / 1000} 秒以内に終わらなかった: GET ${url}`);
-      }
-      throw error;
-    });
+    }).catch(reportTimeout);
     if (response.status !== 200) {
       const hint =
         response.status === 302 || response.status === 401 || response.status === 403
@@ -84,7 +86,7 @@ export function createCmsClient({
           : '';
       throw new Error(`CMS Content API の取得に失敗した: GET ${url} は ${response.status} を返した。${hint}`);
     }
-    const parsed = schema.safeParse(await response.json());
+    const parsed = schema.safeParse(await response.json().catch(reportTimeout));
     if (!parsed.success) {
       throw new Error(`CMS Content API の応答の形が想定と違う: GET ${url}\n${parsed.error.message}`);
     }

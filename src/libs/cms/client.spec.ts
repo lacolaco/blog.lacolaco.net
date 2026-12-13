@@ -82,6 +82,25 @@ describe('createCmsClient', () => {
     await expect(client.fetchPosts()).rejects.toThrow(/秒以内に終わらなかった/);
   });
 
+  it('本文の読み込み中に上限の時間を過ぎても、タイムアウトと分かるメッセージで失敗する', async () => {
+    const client = createCmsClient({
+      fetch: async (_url, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"posts":['));
+              init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason));
+            },
+          }),
+          { status: 200 },
+        ),
+      env: {},
+      timeoutMs: 10,
+    });
+
+    await expect(client.fetchPosts()).rejects.toThrow(/秒以内に終わらなかった/);
+  });
+
   it('200 以外は失敗する', async () => {
     const client = createCmsClient({ fetch: async () => new Response('boom', { status: 500 }), env: {} });
 
