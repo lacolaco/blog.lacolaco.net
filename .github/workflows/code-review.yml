@@ -85,6 +85,8 @@ jobs:
           fi
 
       # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
+      # インストール手順は claude-code-action (v1.0.292) と同じで、install.sh に版を渡す。
+      # install.sh は取得したバイナリの sha256 をマニフェストと照合する。
       - name: Install Claude Code
         if: steps.needed.outputs.required == 'true'
         run: |

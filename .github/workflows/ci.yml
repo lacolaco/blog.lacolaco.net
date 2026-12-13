@@ -312,6 +312,8 @@ jobs:
     steps:
       # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
       # レビューは gh pr diff だけで行うので、PR のコード (未信頼) はチェックアウトしない。
+      # インストール手順は claude-code-action (v1.0.292) と同じで、install.sh に版を渡す。
+      # install.sh は取得したバイナリの sha256 をマニフェストと照合する。
       - name: Install Claude Code
         run: |
           curl -fsSL https://claude.ai/install.sh | bash -s 2.1.334
