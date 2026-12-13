@@ -3,8 +3,8 @@ name: CI
 # PR検証・レビュー・自動マージの統合ワークフロー
 #
 # コードレビュー (code-review) は code-review.yml へ分離した。
-# claude-code-action は自分のワークフローファイルがデフォルトブランチと同一でないと
-# 実行されないため、ci.yml の変更でレビューが動かなくなるのを避けている。
+# 分離は claude-code-action の制約 (ワークフローファイルがデフォルトブランチと同一でないと実行されない) が
+# 理由だった。現在は Agent SDK (tools/review-bot) で動かすのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
 # code-review の結果 (check 名 code-review-gate) は ok には含まれず、
 # infra/terraform-github の ruleset で別の必須チェックにしている。
 #
@@ -33,9 +33,8 @@ name: CI
 #   - auto-merge: jobの条件でdraftを除外
 #   - draft解除時にready_for_reviewで再実行
 #
-# claude-code-action失敗時（ワークフロー変更PR等）:
-#   - Gateステップ(if: always())がfail
-#   - code-review失敗 → code-review-gate fail
+# レビュー (tools/review-bot) 失敗時:
+#   - Gateステップ(if: always())がfailし、code-review-gate が fail になる
 #   - → 人間がレビューして手動マージ
 
 on:
@@ -247,7 +246,7 @@ jobs:
       - uses: koki-develop/claude-renovate-review@acc32a351ca125c100529d9bc3375ce43b73c2ad # v1.3.2
         id: review
         with:
-          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed-tools: |
             WebFetch(domain:github.com)
             WebFetch(domain:npm.pkg.github.com)
