@@ -107,6 +107,34 @@ describe('createPostLoaders', () => {
     expect(entries.get('a-ja-en')?.body).toBe('# both en');
   });
 
+  it('翻訳には ja の原稿から複製された canonical_url を入れない', async () => {
+    const withCanonical = post('a-zenn', 'zenn', {
+      frontmatter: {
+        slug: 'zenn',
+        title: 'zenn ja',
+        locale: 'ja',
+        canonical_url: 'https://zenn.dev/lacolaco/articles/zenn',
+      },
+      translation: {
+        source_hash: 'h',
+        frontmatter: {
+          slug: 'zenn',
+          title: 'zenn en',
+          locale: 'en',
+          canonical_url: 'https://zenn.dev/lacolaco/articles/zenn',
+        },
+        markdown: '# zenn en',
+      },
+    });
+    const loaders = createPostLoaders(async () => [withCanonical]);
+    const ja = createContext();
+    const en = createContext();
+    await loaders.ja.load(ja.context);
+    await loaders.en.load(en.context);
+    expect(ja.entries.get('a-zenn')?.data.canonical_url).toBe('https://zenn.dev/lacolaco/articles/zenn');
+    expect(en.entries.get('a-zenn')?.data).not.toHaveProperty('canonical_url');
+  });
+
   it('翻訳の本文も、ja の記事の画像の寸法を renderMarkdown に渡す', async () => {
     const { en } = createPostLoaders(async () => [jaWithTranslation]);
     const { context, renderMarkdown } = createContext();

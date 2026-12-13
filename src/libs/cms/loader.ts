@@ -13,6 +13,7 @@ interface SourceEntry {
 
 // ja の記事は ja の原稿、en のコレクションは英語の原稿と ja の記事の翻訳。
 // 翻訳は ja の原稿と同じ画像 URL を使うので、寸法も ja の記事の media を引き継ぐ。
+// 翻訳の canonical_url は ja の原稿 (Zenn など外部のホストを指しうる) から複製された値なので入れない。
 // id は article_id。slug が衝突した別の記事が黙って上書きされず、queryAvailablePosts が検出できる
 function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
   const entries: SourceEntry[] = [];
@@ -26,9 +27,11 @@ function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
       });
     }
     if (locale === 'en' && post.frontmatter.locale === 'ja' && post.translation) {
+      const frontmatter = { ...post.translation.frontmatter };
+      delete frontmatter.canonical_url;
       entries.push({
         id: post.article_id,
-        frontmatter: post.translation.frontmatter,
+        frontmatter,
         markdown: post.translation.markdown.trim(),
         media: post.media,
       });

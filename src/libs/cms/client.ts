@@ -84,7 +84,7 @@ export type CmsClient = ReturnType<typeof createCmsClient>;
 
 let defaultClient: CmsClient | undefined;
 
-/** 環境変数から認証を組む共有のクライアント。呼び出し時に作るので、テストが環境を差し替えられる */
+/** 環境変数から認証を組む共有のクライアント。最初の呼び出しで作り、以後の環境変数の変更は反映しない */
 export function getCmsClient(): CmsClient {
   return (defaultClient ??= createCmsClient());
 }
