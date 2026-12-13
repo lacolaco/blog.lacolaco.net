@@ -19,7 +19,8 @@ name: CI
 #
 # レビュー条件:
 #   - renovate-review: author == renovate[bot] かつ non-renovateコミットなし
-#   - code-review:     code-review.yml 側。author != renovate[bot] or non-renovateコミットあり
+#   - code-review:     code-review.yml 側。code_changed && (author != renovate[bot] or non-renovateコミットあり)
+#                      (code_changed は code-review.yml の paths フィルタ。content/notion と public/images を消す PR の後に外す)
 #
 # 自動マージ条件:
 #   draftでない かつ ok成功 かつ renovate-review成功
