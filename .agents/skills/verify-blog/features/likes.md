@@ -19,7 +19,7 @@
 Preconditions:
 
 - ローカルのrunでは操作できない。APIは`FIRESTORE_DATABASE`が無く、GCPのメタデータサーバーも無いので500を返す。ローカルで`FIRESTORE_DATABASE`を設定して動かそうとしない (本番のデータベースは`likes`)。
-- 操作する場所はPRのプレビュー環境 (Cloud Runのサービス`web-pr-<番号>`) で、データベースは本番と別の`likes-preview`である。プレビューは`src/`、`content/`などを変えるPRにだけ作られる。URLはPRの`<!-- deploy-preview-comment -->`を含むボットのコメントにある。`gh pr view <番号> --json comments --jq '.comments[].body' | grep -o 'https://web-pr-[^ )]*'`。
+- 操作する場所はPRのプレビュー環境 (Cloud Runのサービス`web-pr-<番号>`) で、データベースは本番と別の`likes-preview`である。プレビューは`src/`や設定ファイルなどを変えるPRにだけ作られる (`deploy-preview.yml`の`paths`)。URLはPRの`<!-- deploy-preview-comment -->`を含むボットのコメントにある。`gh pr view <番号> --json comments --jq '.comments[].body' | grep -o 'https://web-pr-[^ )]*'`。
 - ブラウザは`$S launch`のrunのものを使ってよい (サーバーは使わない)。`PREVIEW=<URL>`、`E=$R/evidence/likes && mkdir -p $E`。
 
 - **ローカルで失敗を確かめる (任意)。** `$S browser $R navigate_page 1 --url "$SITE_URL/posts/angular-error-boundary"`、`$S browser $R list_network_requests 1 --resourceTypes fetch`。`GET $SITE_URL/api/likes/angular-error-boundary [500]`で、ボタンは`button "いいね (0)"`のまま。これは既知の状態で、機能の不具合ではない。

@@ -1,9 +1,7 @@
 # AGENTS.md
 
 ---
-
 ## 🚨 CRITICAL RULES (STOP IF VIOLATED)
-
 ---
 
 These 3 rules are NON-NEGOTIABLE. Violating any = STOP and reassess.
@@ -13,7 +11,6 @@ These 3 rules are NON-NEGOTIABLE. Violating any = STOP and reassess.
 **TRIGGER**: After lint/format/build pass, BEFORE `git commit`
 
 For significant changes (new features, refactoring, multi-file, CI/CD workflow, deployment configuration):
-
 1. Run コードレビュー (Claude Code ではビルトイン `/code-review`、既定 `medium`)
 2. Fix all findings
 3. Run コードレビュー AGAIN to verify
@@ -26,9 +23,7 @@ For significant changes (new features, refactoring, multi-file, CI/CD workflow, 
 **実行タイミング**: PR lifecycle等のワークフローでも、コミット直前に必ず実行する。ワークフローのコミットステップの一部として扱え。
 
 ### 2. Deletion Requires Explicit Approval
-
 NEVER delete files/directories without user saying "yes, delete".
-
 - "Check compatibility" ≠ permission to delete
 - Show what will be deleted → Wait for approval → Then delete
 - **working tree に既に存在する削除済みファイルも例外ではない**。前のセッション・他プロセスが削除した状態は「承認済み」を意味しない。commit 前にユーザーに削除是非を確認せよ
@@ -36,7 +31,6 @@ NEVER delete files/directories without user saying "yes, delete".
 ### 2c. Commit は Branch 目的と整合させろ
 
 `git commit` 実行前に、現在の branch 名から推測される目的と staged changes の内容が一致するか必ず検証せよ。
-
 - branch 名 `feat/X` → X 機能に関する変更のみコミット
 - 関係ない変更が working tree にある場合 → main から別 branch を切るか、stash して分離してからコミット
 - 「working tree にあるから」を理由に異種関心を 1 commit に同居させるな
@@ -47,7 +41,6 @@ NEVER delete files/directories without user saying "yes, delete".
 `gh pr merge` (main への取り込み) は user の明示指示なしに実行禁止。skill / agent の自走範囲に merge は含まれない。retrospective skill の "commit and push" は文字通り push まで。
 
 merge を除いた以下は 1 単位として実行 (途中で止めるな):
-
 1. commit
 2. push
 3. PR が未作成なら作成
@@ -63,9 +56,7 @@ merge を除いた以下は 1 単位として実行 (途中で止めるな):
 - 取り下げた記事は、次のビルドで消える (ローダーは毎回ストアを空にして取り直す)
 
 ### 3. TDD is Mandatory
-
 Kent Beck style. Tests = spec. Fix implementation, not tests.
-
 - 設計フェーズで検証方法を自然言語ではなく実行可能なテストコードとして書け
 - テストは機能レベルで書け。「変更後に何が存在し、何が存在しないか」を両方定義しろ
 - テストはデータの発生源で検証しろ。下流（表示層、API層）で検証するな
@@ -75,19 +66,15 @@ Kent Beck style. Tests = spec. Fix implementation, not tests.
 - ソースのテストのためにビルドを前置するな。テストはビルドなしで実行できる形（ソースやcontentを直接読む）で書け
 
 失敗例（#1367 Channel再設計）:
-
 - ❌ 自然言語の検証項目「Channelページに記事が表示されること」→ 昇格タグの除去漏れを検出できなかった
 - ❌ getTags()の戻り値をフィルタするテスト → 表示層のテストでありCMSデータの問題を検出できない
 - ✅ markdownのfrontmatterにAngularタグが存在しないことを検証するテスト → データ発生源で検証、表示フィルタでは通らない
 
 ---
-
 ## Project Info
-
 ---
 
 ### Stack
-
 - Astro 7.x blog, CMS Content API (cms.lacolaco.dev), bilingual (ja/en)
 - Node.jsは.node-version、pnpmはpackage.jsonのpackageManagerに固定。TS strict
 - Astro 7.x+React, Tailwind 4.x
@@ -95,7 +82,6 @@ Kent Beck style. Tests = spec. Fix implementation, not tests.
 - Cloudflare: Content API (cms.lacolaco.dev, Access保護), media.lacolaco.net (画像配信とリサイズ), CDN (OG画像キャッシュ)
 
 ### Commands
-
 ```
 pnpm dev          # dev server (USE THIS for iteration)
 pnpm build        # production build
@@ -109,32 +95,26 @@ pnpm test:libs    # library tests
 ```
 
 ### Caveats
-
 - 記事は`astro sync`/`dev`/`build`の度にCMSから取る。CMSには次の認証が必要: ローカルはWARPをZero Trust組織に接続しておく (トークンもパスワードも不要)。WARPのAccessのセッションは24時間で切れ、切れると302になるので`warp-cli debug access-reauth`で認証し直す。CIは環境変数`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET` (Accessのサービストークン)。繋がらないと302を返され、ビルドは失敗する
 - `.astro/data-store.json`: Astroのコンテンツキャッシュ。remarkプラグイン等のビルドパイプライン変更時は削除してdevサーバーを再起動しないと反映されない
 
 ### Architecture
-
 - Content: CMS Content API → `src/libs/cms/`のローダー (`src/content.config.ts`)。`GET /content/posts`の記事と翻訳を`posts` (ja)/`postsEn` (en) に入れる。entry idは`article_id`。タグ・チャンネルの定義は`GET /content/properties` (`src/libs/post/properties.ts`、トップレベルawaitで1回取る)。
 - Images: 記事の画像は`https://media.lacolaco.net/...`のまま使い、`tools/rehype-image-cdn/`が`/cdn-cgi/image/`のsrcsetを付ける。寸法はローダーがmediaのwidth/heightをフロントマター (`cmsImages`) 経由でプラグインに渡す
 - Components: .astro (static) / .tsx (interactive)
 - i18n: `/posts/<slug>` (ja), `/posts/<slug>.en` (en)
 
 ### Key Directories
-
 - src/components/: UI components
 - src/libs/: internal libraries
 - src/pages/: routes, API, OG generation
 - tools/: build tools (remark-embed, rehype-image-cdn, search-worker)
 
 ---
-
 ## Standard Procedures
-
 ---
 
 ### UI変更の動作確認
-
 - UI変更は必ず自分でブラウザ確認（Chrome DevTools MCP等）まで完了させること
 - ユーザーに確認を委ねるな。「確認してください」は禁止
 - スクリーンショットは必ず`/private/tmp/`へファイルとして保存し、パスをユーザーに伝えること。保存先を指定せずに撮影した画像はユーザーに表示されない (Chrome DevTools MCP の `take_screenshot` なら `filePath` を指定する)
@@ -145,12 +125,10 @@ pnpm test:libs    # library tests
 - **定量計測必須**: 変更が影響する品質指標（CLS, LCP, アクセシビリティ等）は目視ではなくツール（Lighthouse, Performance trace等）で計測せよ。スクリーンショットは定量計測の代替にならない
 
 ### クリーンアップ
-
 - 自分が生成したファイル（スクリーンショット、一時ファイル等）はタスク完了時に必ず削除せよ。放置するな
 - 長時間実行コマンド（CI watch、devサーバー等）は常にバックグラウンド実行 (Claude Code では `run_in_background`) で行うこと
 
 ### Error Handling
-
 - ANY error = STOP immediately, analyze, report to user
 - NEVER chain failed attempts
 - **ツール拒否は診断情報である**。同じコマンドの再試行もユーザーへの委譲も正しい対応ではない。拒否の原因を特定し、原因を除去したコマンドで再試行せよ
@@ -158,43 +136,39 @@ pnpm test:libs    # library tests
 - Test failures after your changes = assume your fault until proven otherwise
 
 ### ドキュメント精読
-
 - ユーザーが「読め」と指示したドキュメントは**ファイル読み取りツールで全文取得**してから行動する。grepでの部分検索は精読の代替にならない
 - **メジャーバージョンアップ時は旧知識を全て捨てろ**。新バージョンのREADME/CHANGELOG/Migration Guideを先に読むまで、旧知識に基づく行動（issue作成、方針決定、コード変更）を一切禁止
 
 ### 既存コードの修正ルール
-
 - **修正前に「このコードが今も必要か」を `git log -- <file>` で問え**。バグ修正タスクでもファイル導入経緯と関連 PR を読み、ワンタイム性 (migration スクリプトの残骸、廃止 feature の遺物、Red phase で導入された後に役割を終えた spec 等) を疑う。存在意義の検証は設計意図の検証より先
 - **既存コードの設計意図を問え**。「なぜそうなっているか」が不明なまま修正するな。根拠がレファレンスに基づくか、根拠がないかで対応が変わる
 - 根拠不明の設計を表面的な修正（コメント追加等）で済ませない。根拠を確認し、正当ならそのまま、不当なら根本から修正する
 - **既存の動作を変更する前に、構成要素間の依存関係を分析せよ**。1つの要素だけ変えて「うまくいくか試す」のは設計ではなく試行錯誤。全組み合わせの挙動を事前に把握してから変更する
 
 ### Before Implementation
-
 0. **新規インフラ・サービスの導入は「提案→PO承認→実行」の順序を厳守**。承認前のタスク作成・ブランチ作成・実装着手は禁止。提案は制約分析+推奨1つの形式で行い、選択肢の羅列はしない。**提案した制約（「カスタムコード不要」等）は実装を拘束する。実装時に矛盾が生じたら暗黙に方針変更せず、提案を撤回して再承認を得ろ**
 1. **外部サービス・APIの機能可否を推測で断定するな**。「使えない」「できない」と回答する前に実際にリクエストして確認しろ。推測は検証の代替にならない
 1. **環境差・バージョン差・CIだけで再現する挙動を「仕様」と推測で断定するな**。判断前に上流の issue / PR / changelog を必ず当たれ。二次情報（公式設定ドキュメントの解釈・記憶・他サイトの解説）を一次情報の代替にするな。「同じバージョンなのに環境で挙動が違う」「lockfile / cache が予期せず変わる」は既知バグの兆候として最初に疑え
 1. **「即時対応」と「根本対応」を分けて両方 push するな**。根本対応の方針が一次情報で確定するまで即時対応の push を保留しろ。根本が変われば即時対応の push が無駄になり、push 済みの即時対応に引きずられて根本判断が歪む
-1. **変更の影響範囲を設計フェーズで網羅的に列挙せよ**。1つの側面（例: 表示サイズ）だけで設計に入るな。関連する全側面（パフォーマンス、CLS、アクセシビリティ、既存機能との互換性、キャッシュ等）を初期設計で洗い出してから着手する。UIに限らない: 計測・分析基盤なら指標次元（PV/UU/セッション）とプライバシー表記、データ蓄積なら遡及可否・保持期間もこの列挙の対象
-1. 変更の期待結果をテストコードで書け（何が存在し、何が存在しないか）
-1. テストを実行して全て失敗することを確認しろ
-1. Search for similar existing code (Glob/Grep)
-1. Check if library/pattern already exists
-1. Read similar implementations first. **類似要素が既にあるなら、そのパターンとの一貫性を検証せよ。差異があれば問題として認識し、パターンに合わせるか根拠を示せ**
-1. テストを通す実装を書け
-1. **変換・生成ロジックは実データで入出力を検証せよ**。型チェックやビルド成功は変換の正しさを保証しない。**デプロイ先環境（Cloud Run等）での実行コンテキスト（env var、ヘッダー、認証）はローカルと異なる。プレビュー/本番デプロイ後にAPIレベルの動作確認を必ず実施せよ**
-1. **仕様書（モックアップ・デザインカンプ・APIスキーマ等）が存在する場合、全プロパティを抽出し実装対象との対応表を作成してから着手せよ**。部分参照で「だいたいこう」で実装に入るな
-1. **CSSフレームワーク（Tailwind等）の出力値を暗黙に前提とするな**。DevToolsで実測してから設計判断する。特にメジャーバージョン間で出力が変わる（例: Tailwind 4のoklch色空間、text-smの暗黙line-height）
-1. **既存CSSフレームワークとカスタムデザインが衝突する場合、フレームワークの上書き（lg:等）より、カスタムCSS（data属性セレクタ等）で直接記述せよ**。上書きチェーンは予測不能な副作用を生む
-1. **インフラ成果物（IaC、ワークフロー定義等）をリポジトリに追加する場合、CI/CDデプロイステップを同一PRに含めよ**。設定ファイルだけ置いてデプロイパイプラインがないのは未完成
-1. **クロスクラウドの連携（あるサービスで作った認証情報を別のサービスへ登録する等）は手作業で作らず、IaCでコード化せよ**。手作業の連携は、あとから構成を追えなくなる。CIに強い権限を置けない部分は別のルートモジュールに分け、ローカルでapplyしてよい（13の例外）。その場合はapplyの手順とstateの扱いをそのディレクトリのREADMEに書け（例: `infra/terraform-credentials/`）
-1. **非自明な技術判断の根拠は、消すと誤った変更を招く理由だけを、コメント1行で書け**。「なぜprocess.envか」「なぜContent-Typeが必要か」等、レビュアーが同じ問題を再発見して指摘させないために書く。コードから読み取れる内容、背景の説明、検証の経緯と結果、参照の羅列はコメントに書かず、PR本文に書く
-1. **アルゴリズム（検索、スニペット、ハイライト、ランキング等）を自作するな。使っている基盤の標準機能と、確立された手法に従え**。自作は境界条件の誤りを持ち込み、検証の費用も増える。標準機能で要件を満たせないときは、自作する前に理由を示して承認を得ろ
-1. **運用の手順に、人がダッシュボードで認証情報を作る操作を入れるな**。applyやデプロイは、CIの認証情報か、ログイン済みのCLI（例: `cf auth login`、`gcloud`）で完結させよ（例: `infra/terraform-logpush/`）。手作業の認証情報は手間が増え、保管とローテーションも人に残る。`infra/terraform-credentials/` の一時トークンの手順は、この規則より前からある例外で、なくす作業はLACO-685で扱う
-1. **ブログが自分で集めるデータは、BigQueryのデータセット `blog_analytics`（GCPプロジェクト `blog-lacolaco-net`）に置け。用途ごとにデータセットを作るな**。用途で分けると、参照の承認と権限がデータセットの数だけ増える
+2. **変更の影響範囲を設計フェーズで網羅的に列挙せよ**。1つの側面（例: 表示サイズ）だけで設計に入るな。関連する全側面（パフォーマンス、CLS、アクセシビリティ、既存機能との互換性、キャッシュ等）を初期設計で洗い出してから着手する。UIに限らない: 計測・分析基盤なら指標次元（PV/UU/セッション）とプライバシー表記、データ蓄積なら遡及可否・保持期間もこの列挙の対象
+3. 変更の期待結果をテストコードで書け（何が存在し、何が存在しないか）
+4. テストを実行して全て失敗することを確認しろ
+5. Search for similar existing code (Glob/Grep)
+6. Check if library/pattern already exists
+7. Read similar implementations first. **類似要素が既にあるなら、そのパターンとの一貫性を検証せよ。差異があれば問題として認識し、パターンに合わせるか根拠を示せ**
+8. テストを通す実装を書け
+9. **変換・生成ロジックは実データで入出力を検証せよ**。型チェックやビルド成功は変換の正しさを保証しない。**デプロイ先環境（Cloud Run等）での実行コンテキスト（env var、ヘッダー、認証）はローカルと異なる。プレビュー/本番デプロイ後にAPIレベルの動作確認を必ず実施せよ**
+10. **仕様書（モックアップ・デザインカンプ・APIスキーマ等）が存在する場合、全プロパティを抽出し実装対象との対応表を作成してから着手せよ**。部分参照で「だいたいこう」で実装に入るな
+11. **CSSフレームワーク（Tailwind等）の出力値を暗黙に前提とするな**。DevToolsで実測してから設計判断する。特にメジャーバージョン間で出力が変わる（例: Tailwind 4のoklch色空間、text-smの暗黙line-height）
+12. **既存CSSフレームワークとカスタムデザインが衝突する場合、フレームワークの上書き（lg:等）より、カスタムCSS（data属性セレクタ等）で直接記述せよ**。上書きチェーンは予測不能な副作用を生む
+13. **インフラ成果物（IaC、ワークフロー定義等）をリポジトリに追加する場合、CI/CDデプロイステップを同一PRに含めよ**。設定ファイルだけ置いてデプロイパイプラインがないのは未完成
+14. **クロスクラウドの連携（あるサービスで作った認証情報を別のサービスへ登録する等）は手作業で作らず、IaCでコード化せよ**。手作業の連携は、あとから構成を追えなくなる。CIに強い権限を置けない部分は別のルートモジュールに分け、ローカルでapplyしてよい（13の例外）。その場合はapplyの手順とstateの扱いをそのディレクトリのREADMEに書け（例: `infra/terraform-credentials/`）
+15. **非自明な技術判断の根拠は、消すと誤った変更を招く理由だけを、コメント1行で書け**。「なぜprocess.envか」「なぜContent-Typeが必要か」等、レビュアーが同じ問題を再発見して指摘させないために書く。コードから読み取れる内容、背景の説明、検証の経緯と結果、参照の羅列はコメントに書かず、PR本文に書く
+16. **アルゴリズム（検索、スニペット、ハイライト、ランキング等）を自作するな。使っている基盤の標準機能と、確立された手法に従え**。自作は境界条件の誤りを持ち込み、検証の費用も増える。標準機能で要件を満たせないときは、自作する前に理由を示して承認を得ろ
+17. **運用の手順に、人がダッシュボードで認証情報を作る操作を入れるな**。applyやデプロイは、CIの認証情報か、ログイン済みのCLI（例: `cf auth login`、`gcloud`）で完結させよ（例: `infra/terraform-logpush/`）。手作業の認証情報は手間が増え、保管とローテーションも人に残る。`infra/terraform-credentials/` の一時トークンの手順は、この規則より前からある例外で、なくす作業はLACO-685で扱う
+18. **ブログが自分で集めるデータは、BigQueryのデータセット `blog_analytics`（GCPプロジェクト `blog-lacolaco-net`）に置け。用途ごとにデータセットを作るな**。用途で分けると、参照の承認と権限がデータセットの数だけ増える
 
 ### UI設計の原則
-
 - **レファレンス駆動設計**: UIの設計値は自分で決めない。レファレンスサイトの実測値（DevToolsで取得）をベースに設計する。「だいたい合っている」は許容しない
 - **設計→実装の順序を破らない**: 情報設計→数値仕様→承認が完了するまでコードに触れるな。設計がうまくいかないことは実装をスキップする理由にならない
 - **変更は全体に適用する**: 1箇所の修正が成立したら、同じ原則が適用される全箇所を即座に洗い出して一括修正する。「指摘されたら直す」は手抜き
@@ -203,7 +177,6 @@ pnpm test:libs    # library tests
 - **ユーザーのUI指摘は文脈で解釈する**: 抽象的な用語（「中央揃え」等）を技術用語に短絡変換しない。「その人が今見ている画面で何が期待と違うか」を考え、スクリーンショットを拡大して視覚的に確認してから対応する
 
 ### CIレビュー指摘への対応（必須）
-
 - push後、CI code-reviewが完了したら**必ずレビューbodyの指摘を全件読み、全件対応**せよ
 - **pushするたびにレビューは新規生成される。前回のレビュー結果は無効**。CI完了後は `./tools/get-latest-review.sh <PR番号>` で現在のHEADに対応するレビューを取得せよ。記憶の中のレビュー結果で作業するな
 - 「軽微な指摘」でも無視するな。全件修正するか、修正しない場合はユーザーに判断を仰げ
@@ -212,7 +185,6 @@ pnpm test:libs    # library tests
 - CIレビューは指摘ゼロの場合のみapprove・pass。指摘ありの場合はrequest-changes・failでブロックされる。全件解消するまでCIは通らない
 
 ### CI失敗時のログ確認（必須）
-
 - CI失敗時は**必ずエラーログを確認してから修正**せよ。推測で修正するな
 - **ログを見ずに推測で修正を繰り返すことは禁止**
 - ログ確認方法:
@@ -231,11 +203,9 @@ pnpm test:libs    # library tests
 - CIステップにデバッグ出力を追加した場合、修正完了後に必ず削除してci.ymlをmainと同一に戻せ
 
 ### PRのマージ順序
-
 - **デプロイ時の依存関係でマージ順序を決定せよ**。実装着手順序とマージ順序は異なる。環境変数・インフラ設定は、それを使うコードより先にマージ・デプロイする。「コードがデプロイされた時点で依存リソースが存在するか」を基準にする
 
 ### Git Operations
-
 - commit→push→PR→CI watch の不可分性は CRITICAL RULES §2d を参照
 - branch 目的と staged changes の整合性検査は CRITICAL RULES §2c を参照
 - **PRマージ時に`--delete-branch`を付けるな**。リモートブランチはマージ後に自動削除される（GitHub設定）
@@ -245,13 +215,11 @@ pnpm test:libs    # library tests
 - push後は必ず `gh pr checks --watch` をバックグラウンドで新たに開始せよ。完了したらユーザーに報告すること。CIの開始にはラグがあるため `sleep 15 &&` を前置する
 
 ### Tool Usage Priority
-
 1. IDE diagnostics (for errors)
 2. Dedicated file read/edit tools (for files)
 3. Shell (last resort, NOT for file editing)
 
 ### When User Corrects You
-
 1. 即座にAGENTS.mdに反映せよ。口頭宣言（「今後は〜します」）は学習ではない。AGENTS.mdに書いて初めて学習
 2. AGENTS.mdを変更したらコミット→push→CI watchまで一気に実行せよ。途中で止めるな
 3. 同じパターンがこのセッション内で再発していないか確認
@@ -259,64 +227,51 @@ pnpm test:libs    # library tests
 5. 2回以上同じ指摘を受けた場合: STOP して原因分析
 
 ---
-
 ## Reference (Look Up When Needed)
-
 ---
 
 ### Package Management
-
 - Only update explicitly requested packages
 - `pnpm add` for runtime, `pnpm add -D` for dev
 - Check package.json before adding
 
 ### Library Investigation
-
 Before implementing with external libraries:
-
 1. Check latest version/changelog
 2. Respect library abstractions (don't bypass)
 3. Upgrade before custom implementation
 
 ### File Editing
-
 - Read file before editing/writing
 - Match existing patterns (language, format, structure)
 - Use the dedicated file edit tool, not shell sed/awk
 
 ### Agent Outputs
-
 - Never trust without verification
 - Read actual files to confirm claims
 - Verify before proceeding with agent's plan
 
 ### Code Style
-
 - NO `as any`
 - Comments in Japanese
 - Conventional Commits format
 - No emojis unless requested
 
 ---
-
 ## Feature Documentation
-
 ---
 
 ### AI Summarizer
-
 - Chrome Summarizer API (Chrome 138+)
 - Components: ArticleSummarizer.tsx, src/libs/summarizer/
 - Analytics: summarize_start, summarize_complete, summarize_error
 
 ### TTS Read-Aloud
-
 - Web Speech API (SpeechSynthesis)
 - Components: TTSControls.tsx, src/libs/tts/
 - Analytics: tts_start, tts_complete, tts_error
 
 ### Search API (Cloudflare Workers)
-
 - `tools/search-worker/`: Worker `blog-search` + Durable Object (SQLite FTS5 trigram)。詳細は `tools/search-worker/README.md`
 - `GET /api/search?q=&locale=` は本番ルート `blog.lacolaco.net/api/search*` で Worker に向く。Cloud Run の他の `/api/*` には影響しない
 - 索引はデプロイのたびに全件入れ替える (ビルドの `dist/client/search-docs.json` を CI が送る)。PR は Workers Previews (`pr-<番号>`) で本番と別の索引を持つ
@@ -324,13 +279,11 @@ Before implementing with external libraries:
 - デプロイと Preview の操作は `wrangler` を使う (`cf` は Preview の削除ができず、直下に Astro があるこのリポジトリでは `astro build` を実行してしまう)
 
 ### Images (media.lacolaco.net)
-
 - 画像はCMSが`media.lacolaco.net`で配信する。ビルドはURLを書き換えず、`tools/rehype-image-cdn/`がpng/jpg/jpeg/webpに`/cdn-cgi/image/width=<w>,format=auto/`のsrcsetを付ける (gifは除く)
 - width/heightはCMSのmediaに記録された値だけを使う。片方でも欠けたら付けない
 - `BaseHead.astro`は`media.lacolaco.net`へpreconnectする。GitHubの変数`IMAGE_CDN_BASE_URL`はビルドもワークフローも参照しない
 
 ### Deployment
-
 - GCP Cloud Run via GitHub Actions
 - Production: mainのpushと、CMSの公開・取り下げが送る`repository_dispatch` (`cms_publish`) → deploy-production.yml
 - Preview: PR→deploy-preview.yml
