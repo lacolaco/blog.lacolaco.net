@@ -7,6 +7,8 @@ import { CMS_CONTENT_DIR, contentFiles } from '../../src/libs/cms/files.ts';
 
 const client = getCmsClient();
 const [posts, properties] = await Promise.all([client.fetchPosts(), client.fetchProperties()]);
+// An empty response would delete every post and auto-merge an empty site; the blog always has published posts.
+if (posts.length === 0) throw new Error('CMS Content API returned no posts; refusing to delete content/cms');
 const files = contentFiles(posts, properties);
 
 // Rewrite the whole directory so posts the CMS no longer returns (unpublished) disappear.
