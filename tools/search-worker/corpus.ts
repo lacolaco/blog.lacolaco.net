@@ -3,6 +3,7 @@
 // so it reads the same public posts straight from the API and converts them to the same index documents.
 import { isPast } from 'date-fns';
 import { getCmsClient, type CmsPost, type CmsProperties } from '../../src/libs/cms/client.ts';
+import { postSources } from '../../src/libs/cms/sources.ts';
 import { PostFrontmatter } from '../../src/libs/post/schema.ts';
 import type { IndexDoc } from '../../src/libs/search/document.ts';
 import { buildIndexDoc } from '../../src/libs/search/index-doc.ts';
@@ -33,8 +34,8 @@ export async function loadCorpus(
   const docs: IndexDoc[] = [];
   const channelOrder = (await fetchProperties()).channels.map((channel) => channel.name);
   for (const post of await fetchPosts()) {
-    for (const source of [post, post.translation]) {
-      const doc = source && toDoc(source, channelOrder);
+    for (const source of postSources(post)) {
+      const doc = toDoc(source, channelOrder);
       if (doc) docs.push(doc);
     }
   }

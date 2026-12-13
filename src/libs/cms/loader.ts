@@ -1,6 +1,7 @@
 import type { Loader } from 'astro/loaders';
 import type { CmsMedia, CmsPost } from './client';
 import { stringifyMediaFrontmatter } from './media-frontmatter';
+import { postSources } from './sources';
 
 type Locale = 'ja' | 'en';
 
@@ -11,33 +12,20 @@ interface SourceEntry {
   media: readonly CmsMedia[];
 }
 
-// ja の記事は ja の原稿、en のコレクションは英語の原稿と ja の記事の翻訳。
+// ja の記事は ja の原稿、en のコレクションは英語の原稿と ja の記事の翻訳 (postSources の規則)。
 // 翻訳は ja の原稿と同じ画像 URL を使うので、寸法も ja の記事の media を引き継ぐ。
-// 翻訳の canonical_url は ja の原稿 (Zenn など外部のホストを指しうる) から複製された値なので入れない。
 // id は article_id。slug が衝突した別の記事が黙って上書きされず、queryAvailablePosts が検出できる
 function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
-  const entries: SourceEntry[] = [];
-  for (const post of posts) {
-    if (post.frontmatter.locale === locale) {
-      entries.push({
+  return posts.flatMap((post) =>
+    postSources(post)
+      .filter((source) => source.locale === locale)
+      .map((source) => ({
         id: post.article_id,
-        frontmatter: post.frontmatter,
-        markdown: post.markdown.trim(),
+        frontmatter: source.frontmatter,
+        markdown: source.markdown.trim(),
         media: post.media,
-      });
-    }
-    if (locale === 'en' && post.frontmatter.locale === 'ja' && post.translation) {
-      const frontmatter = { ...post.translation.frontmatter };
-      delete frontmatter.canonical_url;
-      entries.push({
-        id: post.article_id,
-        frontmatter,
-        markdown: post.translation.markdown.trim(),
-        media: post.media,
-      });
-    }
-  }
-  return entries;
+      })),
+  );
 }
 
 /**

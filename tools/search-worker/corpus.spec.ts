@@ -73,4 +73,33 @@ describe('loadCorpus', () => {
     );
     assert.deepEqual(docs[0].channels, ['Code', 'Angular']);
   });
+
+  it('en の原稿に付いた翻訳は索引に入れない (ビルドと同じ規則)', async () => {
+    const docs = await loadCorpus(
+      () =>
+        Promise.resolve([
+          post(
+            { slug: 'en-t', published: true, created_time: '2024-01-01', locale: 'en' },
+            {
+              source_hash: 'h',
+              frontmatter: {
+                title: 'Stray',
+                slug: 'en-t',
+                published: true,
+                created_time: '2024-01-01',
+                tags: [],
+                last_edited_time: '2024-01-01',
+                locale: 'en',
+              },
+              markdown: 'Stray\n',
+            },
+          ),
+        ]),
+      properties,
+    );
+    assert.deepEqual(
+      docs.map((d) => [d.slug, d.locale, d.title]),
+      [['en-t', 'en', 'Title']],
+    );
+  });
 });
