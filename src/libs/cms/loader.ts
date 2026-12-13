@@ -48,22 +48,23 @@ export function createPostLoaders(fetchPosts: () => Promise<CmsPost[]>): Record<
       name: `cms-posts-${locale}`,
       load: async (context) => {
         const posts = await take(locale);
-        // 取り下げられた記事を残さないため、書き込み前に空にする
-        context.store.clear();
+        const ids = new Set<string>();
         for (const entry of entriesFor(posts, locale)) {
+          ids.add(entry.id);
+          const digest = context.generateDigest({
+            frontmatter: entry.frontmatter,
+            markdown: entry.markdown,
+            media: entry.media,
+          });
+          // 内容が変わらない記事は前回の描画を使い回す (glob ローダーと同じ)
+          if (context.store.get(entry.id)?.digest === digest) continue;
           const data = await context.parseData({ id: entry.id, data: entry.frontmatter });
           const rendered = await context.renderMarkdown(stringifyMediaFrontmatter(entry.markdown, entry.media));
-          context.store.set({
-            id: entry.id,
-            data,
-            body: entry.markdown,
-            rendered,
-            digest: context.generateDigest({
-              frontmatter: entry.frontmatter,
-              markdown: entry.markdown,
-              media: entry.media,
-            }),
-          });
+          context.store.set({ id: entry.id, data, body: entry.markdown, rendered, digest });
+        }
+        // 取り下げられた記事を残さない
+        for (const id of context.store.keys()) {
+          if (!ids.has(id)) context.store.delete(id);
         }
       },
     };

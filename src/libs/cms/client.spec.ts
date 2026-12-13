@@ -69,6 +69,19 @@ describe('createCmsClient', () => {
     await expect(client.fetchPosts()).rejects.toThrow(/302.*Access.*WARP.*access-reauth.*CMS_ACCESS_CLIENT_ID/s);
   });
 
+  it('応答が無いときは上限の時間で、タイムアウトと分かるメッセージで失敗する', async () => {
+    const client = createCmsClient({
+      fetch: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+        }),
+      env: {},
+      timeoutMs: 10,
+    });
+
+    await expect(client.fetchPosts()).rejects.toThrow(/秒以内に終わらなかった/);
+  });
+
   it('200 以外は失敗する', async () => {
     const client = createCmsClient({ fetch: async () => new Response('boom', { status: 500 }), env: {} });
 

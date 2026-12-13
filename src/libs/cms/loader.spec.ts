@@ -53,7 +53,8 @@ function createContext() {
   const renderMarkdown = vi.fn(async (content: string) => ({ html: `<rendered>${content}</rendered>` }));
   const context = {
     store: {
-      clear: () => entries.clear(),
+      get: (id: string) => entries.get(id),
+      delete: (id: string) => entries.delete(id),
       set: (entry: Stored) => {
         entries.set(entry.id, entry);
         return true;
@@ -185,6 +186,22 @@ describe('createPostLoaders', () => {
     await ja.load(second.context);
     expect(fetchPosts).toHaveBeenCalledTimes(2);
     expect([...second.entries.keys()]).toEqual([]);
+  });
+
+  it('内容が変わらない記事は描画し直さず、変わった記事だけを描画する', async () => {
+    let markdown = '# v1';
+    const { ja } = createPostLoaders(async () => [jaOnly, post('a-changed', 'changed', { markdown })]);
+    const { context, entries, renderMarkdown } = createContext();
+
+    await ja.load(context);
+    expect(renderMarkdown).toHaveBeenCalledTimes(2);
+
+    markdown = '# v2';
+    await ja.load(context);
+    expect(renderMarkdown).toHaveBeenCalledTimes(3);
+    expect(renderMarkdown.mock.calls[2][0]).toContain('# v2');
+    expect(entries.get('a-changed')?.body).toBe('# v2');
+    expect(entries.has('a-ja')).toBe(true);
   });
 
   it('取得に失敗したら読み込みも失敗する', async () => {

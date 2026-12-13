@@ -3,6 +3,9 @@ import { Channels, Tags } from '../post/schema';
 
 export const CMS_BASE_URL = 'https://cms.lacolaco.dev';
 
+// 応答の無い CMS でビルドが CI のジョブのタイムアウトまで止まらないようにする上限
+const DEFAULT_TIMEOUT_MS = 60_000;
+
 const CmsMedia = z.object({
   block_id: z.string(),
   bytes: z.number(),
@@ -42,9 +45,14 @@ export type CmsProperties = z.infer<typeof PropertiesResponse>;
 interface CmsClientOptions {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
+  timeoutMs?: number;
 }
 
-export function createCmsClient({ fetch: fetchImpl = fetch, env = process.env }: CmsClientOptions = {}) {
+export function createCmsClient({
+  fetch: fetchImpl = fetch,
+  env = process.env,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}: CmsClientOptions = {}) {
   function authHeaders(): Record<string, string> {
     const id = env.CMS_ACCESS_CLIENT_ID;
     const secret = env.CMS_ACCESS_CLIENT_SECRET;
@@ -59,7 +67,16 @@ export function createCmsClient({ fetch: fetchImpl = fetch, env = process.env }:
   async function get<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const url = `${CMS_BASE_URL}${path}`;
     // 認証なしの要求は Access のログインへ 302 される。追従させず、非 200 としてビルドを止める
-    const response = await fetchImpl(url, { headers: authHeaders(), redirect: 'manual' });
+    const response = await fetchImpl(url, {
+      headers: authHeaders(),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    }).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'TimeoutError') {
+        throw new Error(`CMS Content API の取得が ${timeoutMs / 1000} 秒以内に終わらなかった: GET ${url}`);
+      }
+      throw error;
+    });
     if (response.status !== 200) {
       const hint =
         response.status === 302 || response.status === 401 || response.status === 403
