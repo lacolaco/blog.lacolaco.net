@@ -64,7 +64,7 @@ describe('サイト内検索の品質', () => {
   });
 
   it('意図した記事がすべて上位3件に入る', () => {
-    assert.equal(intended.length, 31);
+    assert.equal(intended.length, 32);
     for (const { q, locale, ids } of intended) {
       const top3 = searchIds(q, locale).slice(0, 3);
       for (const id of ids)
@@ -83,7 +83,7 @@ describe('サイト内検索の品質', () => {
       precisions.push(top10.length === 0 ? 0 : top10.filter((id) => truth.has(id)).length / top10.length);
       recalls.push(returned.filter((id) => truth.has(id)).length / truth.size);
     }
-    assert.equal(precisions.length, 47);
+    assert.equal(precisions.length, 48);
     assert.ok(mean(recalls) >= BASELINE_RECALL, `再現率 ${mean(recalls)}`);
     assert.ok(mean(precisions) >= BASELINE_PRECISION_AT_10, `P@10 ${mean(precisions)}`);
   });

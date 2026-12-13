@@ -140,6 +140,11 @@
     "ids": ["angular-private-fields:en"]
   },
   {
+    "q": "browser extension",
+    "locale": "en",
+    "ids": ["wxt-angular-browser-extension:en"]
+  },
+  {
     "q": "debounced",
     "locale": "en",
     "ids": ["angular-debounced-resource:en"]

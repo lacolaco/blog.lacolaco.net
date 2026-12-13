@@ -22,12 +22,17 @@ export type CmsMedia = z.infer<typeof CmsMedia>;
 // frontmatter の中身はコレクションのスキーマが検証する。ここでは振り分けに使う locale だけを見る
 const CmsFrontmatter = z.object({ locale: z.enum(['ja', 'en']) }).passthrough();
 
-const CmsPost = z.object({
+const CmsPostContent = z.object({
   article_id: z.string(),
   revision: z.number(),
   frontmatter: CmsFrontmatter,
   markdown: z.string(),
   media: z.array(CmsMedia),
+});
+
+const CmsPost = CmsPostContent.extend({
+  // ja の記事に対して Notion に置かれた、手書きの英語版のページ
+  english: CmsPostContent.nullable(),
   translation: z
     .object({
       source_hash: z.string(),

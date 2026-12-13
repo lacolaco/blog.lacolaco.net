@@ -38,7 +38,7 @@ Preconditions:
 ## Gotchas
 
 - devサーバーは下書きも一覧に出す (`import.meta.env.MODE`がproductionでないため)。本番に出ない記事が見えても不具合ではない。
-- 英語版の無い記事では`Read in English`のリンクは出ない。`/posts/<slug>.en`は404になる。英語版があるかは、CMSの記事の`auto_translate`が`true`で翻訳があるか、または`/posts/<slug>.en`が200を返すかで確かめる。
+- 英語版の無い記事では`Read in English`のリンクは出ない。`/posts/<slug>.en`は404になる。英語版があるかは、CMSの記事に手書きの英語版 (`english`) があるか、`auto_translate`が`true`で翻訳があるか、または`/posts/<slug>.en`が200を返すかで確かめる。
 - 英語の記事は英語のトップを持たない。英語の一覧は`/index.en.xml` (フィード) だけである。
 - 一覧の先頭の記事と件数は記事の追加で変わる。特定の公開済みの記事で判定する。
 - 記事のページの`button "いいね (0)"`は、ローカルではAPIが500を返すので数が0のままである ([likes.md](./likes.md))。

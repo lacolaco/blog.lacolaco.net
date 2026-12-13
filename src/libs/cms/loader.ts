@@ -12,9 +12,9 @@ interface SourceEntry {
   media: readonly CmsMedia[];
 }
 
-// ja の記事は ja の原稿、en のコレクションは英語の原稿と ja の記事の翻訳 (postSources の規則)。
-// 翻訳は ja の原稿と同じ画像 URL を使うので、寸法も ja の記事の media を引き継ぐ。
-// id は article_id。slug が衝突した別の記事が黙って上書きされず、queryAvailablePosts が検出できる
+// ja の記事は ja の原稿、en のコレクションは英語の原稿と ja の記事の英語版 (postSources の規則)。
+// 画像の寸法は原稿ごとの media を使う。
+// id は article_id (ja の記事の英語版は ja の記事の article_id)。slug が衝突した別の記事が黙って上書きされず、queryAvailablePosts が検出できる
 function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
   return posts.flatMap((post) =>
     postSources(post)
@@ -23,7 +23,7 @@ function entriesFor(posts: readonly CmsPost[], locale: Locale): SourceEntry[] {
         id: post.article_id,
         frontmatter: source.frontmatter,
         markdown: source.markdown.trim(),
-        media: post.media,
+        media: source.media,
       })),
   );
 }
