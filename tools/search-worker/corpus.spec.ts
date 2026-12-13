@@ -102,4 +102,36 @@ describe('loadCorpus', () => {
       [['en-t', 'en', 'Title']],
     );
   });
+
+  it('翻訳は frontmatter の locale にかかわらず en の文書にする (ビルドと同じ規則)', async () => {
+    const docs = await loadCorpus(
+      () =>
+        Promise.resolve([
+          post(
+            { slug: 'copied', published: true, created_time: '2024-01-01', locale: 'ja' },
+            {
+              source_hash: 'h',
+              frontmatter: {
+                title: 'Copied',
+                slug: 'copied',
+                published: true,
+                created_time: '2024-01-01',
+                tags: [],
+                last_edited_time: '2024-01-01',
+                locale: 'ja',
+              },
+              markdown: 'Copied\n',
+            },
+          ),
+        ]),
+      properties,
+    );
+    assert.deepEqual(
+      docs.map((d) => [d.slug, d.locale, d.title]),
+      [
+        ['copied', 'ja', 'Title'],
+        ['copied', 'en', 'Copied'],
+      ],
+    );
+  });
 });

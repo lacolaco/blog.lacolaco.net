@@ -37,3 +37,7 @@ pnpm-debug.log*
 *.tfstate
 *.tfstate.backup
 *.tfstate.*
+
+# 旧構成の OG 画像の出力先。旧実装を走らせた他のチェックアウトには 368枚 (75MB) が残るため、
+# git add -A でコミットされないよう除外を残す
+public/images/og/

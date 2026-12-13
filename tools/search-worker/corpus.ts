@@ -3,21 +3,20 @@
 // so it reads the same public posts straight from the API and converts them to the same index documents.
 import { isPast } from 'date-fns';
 import { getCmsClient, type CmsPost, type CmsProperties } from '../../src/libs/cms/client.ts';
-import { postSources } from '../../src/libs/cms/sources.ts';
+import { postSources, type PostSource } from '../../src/libs/cms/sources.ts';
 import { PostFrontmatter } from '../../src/libs/post/schema.ts';
 import type { IndexDoc } from '../../src/libs/search/document.ts';
 import { buildIndexDoc } from '../../src/libs/search/index-doc.ts';
 
-type Source = { frontmatter: unknown; markdown: string };
-
-function toDoc({ frontmatter, markdown }: Source, channelOrder: readonly string[]): IndexDoc | undefined {
+function toDoc({ locale, frontmatter, markdown }: PostSource, channelOrder: readonly string[]): IndexDoc | undefined {
   // Astro's build fails on any post whose frontmatter does not validate, so validate before the publish check.
   const data = PostFrontmatter.parse(frontmatter);
   if (!data.published || !isPast(data.created_time)) return undefined;
   return buildIndexDoc(
     {
       slug: data.slug,
-      locale: data.locale === 'en' ? 'en' : 'ja',
+      // ビルドと同じく、コレクションを決める postSources の locale を使う
+      locale,
       title: data.title,
       createdTime: data.created_time,
       channels: data.channels,
