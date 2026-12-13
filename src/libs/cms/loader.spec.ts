@@ -27,6 +27,7 @@ function post(articleId: string, slug: string, over: Partial<CmsPost> = {}): Cms
 }
 
 const jaWithTranslation = post('a-ja-en', 'both', {
+  frontmatter: { slug: 'both', title: 'both ja', locale: 'ja', auto_translate: true },
   media: [media('x.png', { width: 640, height: 480 })],
   translation: {
     source_hash: 'h',
@@ -108,12 +109,29 @@ describe('createPostLoaders', () => {
     expect(entries.get('a-ja-en')?.body).toBe('# both en');
   });
 
+  it('auto_translate の無い ja の記事は、翻訳が付いていても en のコレクションに入れない', async () => {
+    const unflagged = post('a-unflagged', 'unflagged', {
+      translation: {
+        source_hash: 'h',
+        frontmatter: { slug: 'unflagged', title: 'unflagged en', locale: 'en' },
+        markdown: '# unflagged en',
+      },
+    });
+    const { en } = createPostLoaders(async () => [unflagged]);
+    const { context, entries } = createContext();
+
+    await en.load(context);
+
+    expect([...entries.keys()]).toEqual([]);
+  });
+
   it('翻訳には ja の原稿から複製された canonical_url を入れない', async () => {
     const withCanonical = post('a-zenn', 'zenn', {
       frontmatter: {
         slug: 'zenn',
         title: 'zenn ja',
         locale: 'ja',
+        auto_translate: true,
         canonical_url: 'https://zenn.dev/lacolaco/articles/zenn',
       },
       translation: {
