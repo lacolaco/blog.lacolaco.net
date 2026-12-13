@@ -14,9 +14,9 @@ name: Code Review
 #   このジョブは必ず実行し、成功を報告する (paths フィルタでワークフロー自体を
 #   起動しない構成にはしない。起動しないと必須チェックが待機中のまま残り、全 PR がブロックされる)。
 #
-# レビュー要否の判定 (ci.yml の classify と同じ条件):
-#   code_changed && (author != renovate[bot] || non-renovateコミットあり)
-#   code_changed は draft でない かつ content/**, public/images/**, manifest.json 以外の変更を含む
+# レビュー要否の判定:
+#   draft でない かつ (author != renovate[bot] || non-renovateコミットあり)
+#   記事は CMS の Content API から取得するため、記事だけを変える PR は無い。全ファイルの変更をレビューする
 #
 # レビュー不要のときは、レビューの手順を飛ばして成功する。
 # レビューが必要なときは、Gate ステップが approved でなければ fail する。
@@ -43,17 +43,6 @@ jobs:
           # Claude が読める作業ディレクトリに GITHUB_TOKEN の資格情報を残さない (gh は GH_TOKEN を使う)
           persist-credentials: false
 
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: code-paths
-        with:
-          predicate-quantifier: 'every'
-          filters: |
-            code:
-              - '**'
-              - '!content/**'
-              - '!public/images/**'
-              - '!manifest.json'
-
       - name: Check for non-renovate commits
         id: non-renovate-commits
         if: github.event.pull_request.user.login == 'renovate[bot]'
@@ -74,11 +63,10 @@ jobs:
         id: needed
         env:
           DRAFT: ${{ github.event.pull_request.draft }}
-          CODE: ${{ steps.code-paths.outputs.code }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           HAS_NON_RENOVATE: ${{ steps.non-renovate-commits.outputs.has_non_renovate_commits }}
         run: |
-          if [[ "$DRAFT" != "true" && "$CODE" == "true" && ( "$AUTHOR" != "renovate[bot]" || "$HAS_NON_RENOVATE" == "true" ) ]]; then
+          if [[ "$DRAFT" != "true" && ( "$AUTHOR" != "renovate[bot]" || "$HAS_NON_RENOVATE" == "true" ) ]]; then
             echo "required=true" >> "$GITHUB_OUTPUT"
           else
             echo "required=false" >> "$GITHUB_OUTPUT"

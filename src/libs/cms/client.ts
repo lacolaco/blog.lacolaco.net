@@ -9,7 +9,7 @@ const CmsMedia = z.object({
   content_type: z.string(),
   key: z.string(),
   kind: z.enum(['image', 'video']),
-  url: z.string(),
+  url: z.url(),
   // CMS 側で寸法が分かった画像だけに付く
   width: z.number().optional(),
   height: z.number().optional(),
