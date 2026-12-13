@@ -3,10 +3,9 @@ name: Code Review
 # コードレビュー専用のワークフロー (ci.yml から分離)
 #
 # 分離の理由:
-#   claude-code-action は、自分が実行されているワークフローファイルがデフォルトブランチと
-#   同一であることを検証し、異なればレビューを実行しない。ci.yml に同居させると、
-#   ビルドやテストの設定を変えるだけの ci.yml の変更でもレビューが動かず、PR がブロックされる。
-#   専用ファイルに分けることで、レビューが動かないのはこのファイル自体を変える PR だけになる。
+#   以前のレビューは claude-code-action で動かしていた。この action は自分のワークフローファイルが
+#   デフォルトブランチと同一でなければレビューを実行しないため、ci.yml から分離した。
+#   現在は Claude Code の CLI を直接呼ぶのでこの制約は無いが、必須チェックの check 名を保つために分離を維持する。
 #
 # 必須チェック:
 #   job `code-review` の check 名 `code-review-gate` を、ブランチの保護とは別の ruleset の
@@ -35,11 +34,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      issues: read
-      id-token: write
     steps:
+      # レビューは gh pr diff で行う。作業ツリーはベース側 (信頼できるコード) にして、
+      # PR が変えた .claude/ や AGENTS.md を Claude Code に読み込ませない。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -84,14 +84,21 @@ jobs:
             echo "Code review is not required for this PR."
           fi
 
+      # claude-code-action 経由の要求はこのリポジトリのキーでは受け付けられないため、CLI を直接呼ぶ。
+      - name: Install Claude Code
+        if: steps.needed.outputs.required == 'true'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.334
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Review code with Claude
         id: review
         if: steps.needed.outputs.required == 'true'
-        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          allowed_bots: 'lacolaco-actions-worker[bot]'
-          prompt: |
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROMPT: |
             このPRのコード変更をレビューしてください。
             `gh pr diff ${{ github.event.pull_request.number }}` でdiffを取得し、コードファイルの変更のみを対象にレビューを行ってください。
             コンテンツ変更（content/**, public/images/**, manifest.json）が含まれる場合がありますが、レビュー対象外です。
@@ -110,9 +117,17 @@ jobs:
             - このPRで修正可能な問題があれば、重大度を問わず issues に含め、approved: false とする
             - このPRのスコープ外の問題（既存コードの技術的負債等）は issues に含めない
             summary にレビューの要約、issues 配列に具体的な指摘を入れてください。
-          claude_args: >-
-            --allowed-tools "Bash(gh pr diff:*),Bash(gh pr view:*)"
-            --json-schema '{"type":"object","properties":{"approved":{"type":"boolean"},"summary":{"type":"string"},"issues":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"description":{"type":"string"}},"required":["file","description"]}}},"required":["approved","summary","issues"]}'
+        run: |
+          SCHEMA='{"type":"object","properties":{"approved":{"type":"boolean"},"summary":{"type":"string"},"issues":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"description":{"type":"string"}},"required":["file","description"]}}},"required":["approved","summary","issues"]}'
+          OUT="$RUNNER_TEMP/review.json"
+          STATUS=0
+          claude -p "$PROMPT" --output-format json \
+            --allowed-tools "Bash(gh pr diff:*),Bash(gh pr view:*)" \
+            --json-schema "$SCHEMA" > "$OUT" || STATUS=$?
+          # 失敗したときのエラー本文をログに残す
+          jq '{is_error, result, total_cost_usd}' "$OUT"
+          echo "structured_output=$(jq -c '.structured_output // empty' "$OUT")" >> "$GITHUB_OUTPUT"
+          exit "$STATUS"
 
       - name: Gate
         id: gate
