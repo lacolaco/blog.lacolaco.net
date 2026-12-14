@@ -17,4 +17,4 @@ pnpm dev
 
 Without access the API answers 302 and `pnpm cms:sync` fails with a message saying so.
 
-`pnpm sync` generates the `astro:content` types that `pnpm lint` needs. The CMS sends a `repository_dispatch` event of type `cms_publish`, which starts `cms-sync.yml`.
+`pnpm sync` generates the `astro:content` types that `pnpm lint` needs. The CMS sends a `repository_dispatch` event of type `cms_publish`, which starts `cms-sync.yml`. A post dated in the future is synced but not built until its date; when that time passes, the CMS sends `cms_scheduled`, which starts `deploy-production.yml` to rebuild.
