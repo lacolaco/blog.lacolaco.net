@@ -409,6 +409,12 @@
       "description": null
     },
     {
+      "id": "a3163866-8785-4adb-bcfe-294a728f3aae",
+      "name": "Signal Forms",
+      "color": "yellow",
+      "description": null
+    },
+    {
       "id": "7ab7d0ba-8876-47ca-88f3-9fe3e3105fff",
       "name": "Signals",
       "color": "red",
