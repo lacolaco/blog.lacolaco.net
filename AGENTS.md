@@ -55,7 +55,7 @@ merge を除いた以下は 1 単位として実行 (途中で止めるな):
 - `content/cms/posts/<article_id>.md`がjaの記事、`content/cms/posts-en/<article_id>.md`が英語の記事、`content/cms/properties.json`がタグとチャンネルの定義
 - jaの記事の英語版は、Notionに置かれた手書きの英語版のページ (Content APIの`english`) があればそれ、無ければCMSに保存された翻訳で、翻訳はその記事のフロントマターの`auto_translate`が`true`のときだけ`posts-en`に置く (`src/libs/cms/sources.ts`)。英語で書いた記事 (locale=en) は翻訳なしでそのまま`posts-en`に置く
 - 取り下げた記事は、次の同期で`content/cms`から消える (`tools/cms-sync`は毎回ディレクトリを書き直す)
-- 日付 (`created_time`) が未来の記事は、公開しても`content/cms`に入るだけでサイトに出ない。その時刻を過ぎるとCMSが`cms_scheduled`を送り、deploy-production.ymlが再ビルドして出す (予約公開)
+- 日付 (`created_time`) が未来の記事は、このリポジトリが公開リポジトリなので、Content APIがその時刻まで返さず`content/cms`に入らない。時刻を過ぎるとCMSが`cms_publish`を送り、そのときの同期で入って公開される (予約公開)
 
 ### 3. TDD is Mandatory
 Kent Beck style. Tests = spec. Fix implementation, not tests.
@@ -287,6 +287,6 @@ Before implementing with external libraries:
 
 ### Deployment
 - GCP Cloud Run via GitHub Actions
-- Production: mainのpush → deploy-production.yml。CMSの公開・取り下げ・翻訳の完成が送る`repository_dispatch` (`cms_publish`) はcms-sync.ymlが受け、`content/cms`のPRのマージでmainへのpushになる。予約公開の時刻を過ぎたときにCMSが送る`cms_scheduled`はdeploy-production.ymlが直接受けて再ビルドする
+- Production: mainのpush → deploy-production.yml。CMSの公開・取り下げ・翻訳の完成が送る`repository_dispatch` (`cms_publish`) はcms-sync.ymlが受け、`content/cms`のPRのマージでmainへのpushになる
 - Preview: PR→deploy-preview.yml
 - CMSのサービストークン (`CMS_ACCESS_CLIENT_ID`/`CMS_ACCESS_CLIENT_SECRET`) は、cms-sync.ymlのCMSから取るステップのenvだけに渡す。installやビルドには渡さない
