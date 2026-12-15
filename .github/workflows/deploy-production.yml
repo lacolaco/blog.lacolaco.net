@@ -4,10 +4,6 @@ on:
   # CMS の公開内容は cms-sync.yml が content/cms への PR にして main へマージする
   push:
     branches: [main]
-  # CMS が予約公開の時刻を過ぎたときに送る。content/cms は公開時に同期済みで変わらないので、
-  # 再ビルドだけで未来の日付だった記事が出る (queryAvailablePosts は created_time が過去の記事だけを出す)
-  repository_dispatch:
-    types: [cms_scheduled]
   workflow_dispatch:
 
 concurrency:
@@ -57,9 +53,6 @@ jobs:
           # infra/workflows/ 配下の yaml は workflow.tf の file() で参照されるため変更検知に含める
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.event_name }}" == "repository_dispatch" ]]; then
-            # 予約公開の再ビルドは main の内容を変えない
-            echo "changed=false" >> "$GITHUB_OUTPUT"
           elif git diff --name-only HEAD^ HEAD | grep -qE '^infra/(terraform|workflows)/'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
