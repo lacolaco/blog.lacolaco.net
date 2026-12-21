@@ -1,6 +1,12 @@
 {
   "tags": [
     {
+      "id": "edc7d806-e4fb-47d9-98bc-1451a6dad7ea",
+      "name": "A2UI",
+      "color": "blue",
+      "description": null
+    },
+    {
       "id": "3c35cc30-7ea1-4d58-9bda-f3ec3388d613",
       "name": "Agent Skills",
       "color": "pink",
