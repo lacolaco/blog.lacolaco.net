@@ -463,6 +463,12 @@
       "description": null
     },
     {
+      "id": "27130db5-7bd6-4c4d-a398-04b2aba87003",
+      "name": "Storybook",
+      "color": "green",
+      "description": null
+    },
+    {
       "id": "dab20c94-1854-4537-978e-db19001cae84",
       "name": "SVG",
       "color": "yellow",
